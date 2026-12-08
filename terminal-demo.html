@@ -1,0 +1,1892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FlowWorks Terminal Insights · Interactive demo</title>
+<!--
+  Terminal Portal - trade show demo
+  Fully fictional terminal, products, people and data. Runs offline, no external files.
+  Optional settings: define window.PORTAL_CONFIG before this script, e.g.
+  { product:'Terminal Portal', terminal:'Riverside Demo Terminal', logoUrl:'logo.png', idleSeconds:45, boothMode:true }
+-->
+<style>
+:root{
+  --bg:#0a1017;--panel:#101923;--panel2:#152230;--line:#1f2d3a;--line2:#2a3b4b;
+  --text:#e7eef5;--muted:#8d9cad;--dim:#5d6d7e;
+  --accent:#2dd4bf;--accent-d:#14917f;--amber:#f5a524;--bad:#f2545b;--ok:#3ccf91;
+  --r:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+input,select{font:inherit;color:inherit}
+.num{font-variant-numeric:tabular-nums}
+
+/* ---------- shell ---------- */
+.app{display:grid;grid-template-columns:68px minmax(0,1fr);grid-template-rows:62px minmax(0,1fr);height:100vh}
+.rail{grid-row:1/3;background:#0c141c;border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:12px 0;gap:6px;z-index:5}
+.mark{width:42px;height:42px;border-radius:13px;background:linear-gradient(140deg,#0f3b39,#0e2230);display:grid;place-items:center;margin-bottom:12px;box-shadow:inset 0 0 0 1px rgba(45,212,191,.25)}
+.mark img{max-width:34px;max-height:34px}
+.nav{width:44px;height:44px;border-radius:12px;border:0;background:transparent;color:var(--muted);display:grid;place-items:center;position:relative;transition:background .2s,color .2s}
+.nav:hover{background:#142029;color:var(--text)}
+.nav.is-on{background:rgba(45,212,191,.13);color:var(--accent)}
+.nav.is-on::before{content:"";position:absolute;left:-12px;top:11px;bottom:11px;width:3px;border-radius:0 3px 3px 0;background:var(--accent)}
+.nav svg{width:21px;height:21px}
+.nav[data-act=booth].is-live{color:var(--amber);background:rgba(245,165,36,.12)}
+.nav .tipx{position:absolute;left:54px;top:50%;transform:translateY(-50%);white-space:nowrap;background:#1b2834;border:1px solid var(--line2);padding:5px 9px;border-radius:8px;font-size:12px;color:var(--text);opacity:0;pointer-events:none;transition:opacity .15s}
+.nav:hover .tipx{opacity:1}
+.rail .sp{flex:1}
+
+.top{display:flex;align-items:center;gap:18px;padding:0 22px;border-bottom:1px solid var(--line);background:#0c141c}
+.brand .prod{font-weight:700;font-size:16.5px;letter-spacing:.01em}
+.brand .term{font-size:12px;color:var(--muted);display:flex;gap:9px;align-items:center;margin-top:1px}
+.badge{font-size:10.5px;padding:2px 8px;border-radius:999px;background:rgba(245,165,36,.13);color:var(--amber);font-weight:650;letter-spacing:.03em}
+.top .grow{flex:1}
+.clock{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:8px}
+.clock b{color:var(--text);font-weight:600;font-size:15px}
+.onw{position:relative}
+.online{display:flex;align-items:center;gap:9px;border:1px solid var(--line2);background:#111c26;border-radius:999px;padding:5px 12px 5px 10px}
+.online:hover{background:#16232f}
+.online .lv{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(60,207,145,.18);animation:lv 2s infinite}
+@keyframes lv{50%{box-shadow:0 0 0 6px rgba(60,207,145,0)}}
+.avs{display:flex}
+.av{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:9.5px;font-weight:700;color:#fff;border:2px solid #0c141c;flex:none}
+.avs .av+.av{margin-left:-8px}
+.online b{font-size:12.5px;font-weight:600}
+.onpop{position:absolute;right:0;top:calc(100% + 10px);width:320px;background:#121d28;border:1px solid var(--line2);border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.5);padding:14px;z-index:60}
+.onpop h4{margin:0;font-size:13.5px}.onpop .sub{font-size:11.5px;color:var(--muted);margin:2px 0 10px}
+.onpop ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.onpop li{display:flex;align-items:center;gap:10px;padding:7px 9px;border-radius:10px;background:#172431}
+.onpop li .av{width:30px;height:30px;font-size:10.5px;border:0}
+.onpop li b{display:block;font-size:12.5px;font-weight:600}.onpop li small{display:block;font-size:11px;color:var(--muted)}
+.onpop li .st{margin-left:auto;font-size:10.5px;color:var(--ok);font-weight:700}
+.onpop .rule{margin-top:10px;padding-top:10px;border-top:1px solid var(--line2);font-size:11.5px;color:var(--muted);line-height:1.5}
+.me{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600}
+.me .av{width:34px;height:34px;font-size:12px;border:0;background:linear-gradient(135deg,#2dd4bf,#1c7f9e)}
+.me small{display:block;font-size:11px;color:var(--muted);font-weight:500}
+
+.main{position:relative;min-height:0;min-width:0}
+.view{display:none;height:100%;min-height:0}
+.view.is-on{display:grid}
+
+/* ---------- twin view ---------- */
+.v-twin{grid-template-columns:minmax(0,1fr) 370px;grid-template-rows:auto minmax(0,1fr) auto}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;padding:14px 16px 12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:10px 14px 11px;min-width:0}
+.kpi .l{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .v{font-size:23px;font-weight:700;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.kpi .v small{font-size:12px;color:var(--muted);font-weight:500;margin-left:4px}
+.kpi .bar{height:4px;background:#1d2a36;border-radius:3px;margin-top:7px;overflow:hidden}
+.kpi .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent-d),var(--accent));border-radius:3px;transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.kpi .s{font-size:11.5px;color:var(--muted);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi.flash{animation:kflash 1.2s}
+@keyframes kflash{20%{border-color:var(--accent);box-shadow:0 0 0 3px rgba(45,212,191,.15)}}
+
+.stage{position:relative;margin:0 16px;border-radius:18px;overflow:hidden;border:1px solid var(--line);min-height:0;
+  background:radial-gradient(1200px 700px at 55% 35%,#142231 0%,#0d1620 55%,#0a1017 100%)}
+#map{width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+#map .u{cursor:pointer}
+#map .u:hover{filter:brightness(1.15)}
+#map.dragging .u{cursor:crosshair}
+#map.panning{cursor:grabbing}
+.wave{stroke:rgba(140,200,240,.13);stroke-width:1.4;stroke-dasharray:18 46;fill:none;animation:wave linear infinite}
+@keyframes wave{to{stroke-dashoffset:-640}}
+.belt{stroke:rgba(255,255,255,.0);stroke-width:1.6;stroke-dasharray:4 6;fill:none}
+body.flowing .belt{stroke:rgba(45,212,191,.75);animation:belt .5s linear infinite}
+@keyframes belt{to{stroke-dashoffset:-10}}
+.fp{fill:rgba(45,212,191,.10);stroke:var(--accent);stroke-width:2.4;pointer-events:none}
+.fp.sel{animation:fpp 1.6s ease-in-out infinite}
+.fp.src{stroke:var(--amber);fill:rgba(245,165,36,.12)}
+.fp.ok{stroke:var(--ok);fill:rgba(60,207,145,.14)}
+.fp.bad{stroke:var(--bad);fill:rgba(242,84,91,.12)}
+.fp.hov{stroke:rgba(255,255,255,.55);fill:rgba(255,255,255,.04);stroke-width:1.6}
+@keyframes fpp{50%{stroke-opacity:.35}}
+.lbl{cursor:pointer}
+.lbl rect{fill:rgba(12,20,28,.86);stroke:rgba(255,255,255,.13);stroke-width:1}
+.lbl text{font-size:11px;fill:#dbe5ee;text-anchor:middle;font-weight:500}
+.lbl text .k{font-weight:700;fill:#fff}
+.lbl text .w{fill:var(--amber);font-weight:700}
+.lbl.sel rect{stroke:var(--accent);stroke-width:1.6}
+.lbl.mt rect{stroke:rgba(245,165,36,.7)}
+.lbl .dot{fill:var(--amber)}
+.nolabels #Llabels{display:none}
+.drag-line{fill:none;stroke-width:3;stroke-dasharray:8 7;stroke-linecap:round;pointer-events:none;animation:dl .6s linear infinite}
+@keyframes dl{to{stroke-dashoffset:-15}}
+.ghost-hand{pointer-events:none}
+
+.mtools{position:absolute;left:14px;top:14px;display:flex;gap:8px;flex-wrap:wrap;z-index:3}
+.chip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line2);background:rgba(16,25,35,.88);backdrop-filter:blur(6px);border-radius:999px;padding:6px 12px;font-size:12.5px;color:var(--text)}
+.chip:hover{background:#18262f}
+.chip .sw{width:26px;height:15px;border-radius:99px;background:#2b3a48;position:relative;transition:background .2s}
+.chip .sw::after{content:"";position:absolute;left:2px;top:2px;width:11px;height:11px;border-radius:50%;background:#cfd9e2;transition:transform .2s}
+.chip.on .sw{background:var(--accent-d)}.chip.on .sw::after{transform:translateX(11px);background:#fff}
+.chip.cta{border-color:rgba(45,212,191,.45);color:var(--accent)}
+.zoom{position:absolute;right:14px;bottom:14px;display:flex;flex-direction:column;gap:6px;z-index:3}
+.zoom button{width:38px;height:38px;border-radius:11px;border:1px solid var(--line2);background:rgba(16,25,35,.9);font-size:18px;display:grid;place-items:center}
+.zoom button:hover{background:#18262f}
+.legend{position:absolute;left:14px;bottom:14px;display:flex;flex-wrap:wrap;gap:6px 14px;max-width:62%;background:rgba(12,20,28,.78);backdrop-filter:blur(6px);border:1px solid var(--line);padding:8px 12px;border-radius:12px;font-size:11.5px;color:var(--muted);z-index:3}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+.legend i.mt{background:repeating-linear-gradient(45deg,#f5a524 0 3px,#3a4754 3px 6px)}
+.hint{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:rgba(245,165,36,.95);color:#1b1305;font-weight:600;font-size:13px;padding:8px 14px;border-radius:999px;z-index:4;box-shadow:0 10px 30px rgba(0,0,0,.35);display:flex;gap:10px;align-items:center}
+.hint[hidden],.chip[hidden]{display:none}
+#Gterrain,#Ghall{transition:opacity .45s ease}
+#Llabels,#Lhl{transition:opacity .25s}
+.scening #Llabels,.scening #Lhl{opacity:0}
+#hallRoof{transition:transform 1s cubic-bezier(.5,0,.2,1),opacity .9s ease}
+#hallRoof.lift{transform:translateY(-150px);opacity:0}
+.roofcue{fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:10 8;animation:dl 1.2s linear infinite;opacity:.75;pointer-events:none}
+.in-hall [data-tg=xray],.in-hall #shipBtn{display:none}
+.crumb{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line2);background:rgba(16,25,35,.88);border-radius:999px;padding:6px 12px;font-size:12.5px;color:var(--muted)}
+.crumb b{color:var(--text)}
+.crumb[hidden]{display:none}
+.hint button{border:0;background:rgba(0,0,0,.16);border-radius:99px;padding:2px 9px;font-size:12px;font-weight:700}
+.tip{position:absolute;pointer-events:none;z-index:6;background:rgba(14,22,31,.96);border:1px solid var(--line2);border-radius:11px;padding:9px 12px;font-size:12px;min-width:170px;box-shadow:0 14px 34px rgba(0,0,0,.45);opacity:0;transition:opacity .12s}
+.tip.on{opacity:1}
+.tip b{font-size:13px}.tip .m{color:var(--muted)}
+.tip .bar{height:5px;border-radius:3px;background:#24323f;margin:6px 0 4px;overflow:hidden}.tip .bar i{display:block;height:100%}
+
+/* drafts tray */
+.tray{margin:12px 16px 14px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;display:flex;align-items:center;gap:12px;min-height:58px}
+.tray .ttl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600;white-space:nowrap}
+.tray .ttl b{display:block;font-size:15px;color:var(--text);letter-spacing:0;text-transform:none}
+.tray .list{flex:1;display:flex;gap:8px;overflow-x:auto;padding:2px 0;scrollbar-width:thin}
+.tray .empty{color:var(--dim);font-size:13px}
+.mv{display:flex;align-items:center;gap:8px;background:#162330;border:1px dashed rgba(245,165,36,.55);border-radius:10px;padding:6px 8px 6px 10px;white-space:nowrap;font-size:12.5px;animation:mvIn .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes mvIn{from{transform:translateY(8px);opacity:0}}
+.mv .pd{width:9px;height:9px;border-radius:3px}
+.mv .ty{font-size:10.5px;color:var(--muted)}
+.mv button{border:0;background:transparent;color:var(--dim);font-size:15px;line-height:1;padding:0 2px}
+.mv button:hover{color:var(--bad)}
+.btn{border:1px solid var(--line2);background:#162330;border-radius:10px;padding:8px 14px;font-weight:600;font-size:13px;white-space:nowrap}
+.btn:hover{background:#1c2b39}
+.btn.pri{background:linear-gradient(180deg,#31dcc6,#1fb8a5);border-color:transparent;color:#05201c}
+.btn.pri:hover{filter:brightness(1.07)}
+.btn.warn{color:var(--amber);border-color:rgba(245,165,36,.4)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.sm{padding:5px 10px;font-size:12px;border-radius:8px}
+
+/* side panel */
+.side{grid-row:1/4;grid-column:2;border-left:1px solid var(--line);background:#0c141c;overflow:auto;padding:18px 18px 24px;scrollbar-width:thin}
+.ph{display:flex;align-items:flex-start;gap:10px;margin-bottom:14px}
+.ph .back{width:32px;height:32px;border-radius:9px;border:1px solid var(--line2);background:#121d28;display:grid;place-items:center;flex:none;margin-top:2px}
+.eyebrow{font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--accent);font-weight:700}
+.ph h2{margin:1px 0 0;font-size:21px;line-height:1.2}
+.ph .stt{margin-left:auto;font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;background:rgba(60,207,145,.13);color:var(--ok);white-space:nowrap;margin-top:4px}
+.ph .stt.mt{background:rgba(245,165,36,.14);color:var(--amber)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:13px 14px;margin-bottom:12px}
+.card h4{margin:0 0 10px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:650;display:flex;justify-content:space-between;align-items:center}
+.card h4 span{text-transform:none;letter-spacing:0;font-weight:500}
+.pbar{display:grid;grid-template-columns:1fr auto;gap:2px 10px;margin-bottom:9px;font-size:12.5px}
+.pbar .b{grid-column:1/3;height:7px;border-radius:4px;background:#1c2935;overflow:hidden}
+.pbar .b i{display:block;height:100%;border-radius:4px;transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.pbar .t{color:var(--muted)}
+.pc{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.pc i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.feed{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+.feed li{display:flex;gap:10px;font-size:12.5px;line-height:1.4}
+.feed li .av{width:28px;height:28px;font-size:10px;border:0}
+.feed li small{display:block;color:var(--dim);font-size:11px}
+.feed li.new{animation:fin .8s}
+@keyframes fin{from{background:rgba(45,212,191,.12)}}
+.gauge{display:flex;align-items:center;gap:16px}
+.gauge svg{flex:none}
+.gauge .big{font-size:26px;font-weight:750}
+.gauge .sm2{color:var(--muted);font-size:12.5px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:12.5px}
+.kv dt{color:var(--muted)}.kv dd{margin:0;text-align:right;font-weight:550}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.acts .btn{display:flex;align-items:center;justify-content:center;gap:7px}
+.acts .btn svg{width:15px;height:15px}
+.acts .full{grid-column:1/3}
+.hlist{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.hlist li{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:center;font-size:12.5px;padding:8px 10px;border-radius:10px;background:#131f2a;cursor:pointer;border:1px solid transparent}
+.hlist li:hover,.hlist li.on{border-color:var(--accent)}
+.hlist li .b{grid-column:1/4;height:5px;border-radius:3px;background:#22303d;overflow:hidden}.hlist li .b i{display:block;height:100%}
+.mini{list-style:none;margin:0;padding:0;font-size:12px;display:grid;gap:6px}
+.mini li{display:flex;gap:8px;justify-content:space-between}
+.mini li span:first-child{color:var(--muted)}
+.empty-s{color:var(--dim);font-size:12.5px}
+.note-in{font-size:12px;color:var(--muted);line-height:1.5}
+
+/* tables */
+.v-stock,.v-ledger{grid-template-rows:auto minmax(0,1fr);padding:18px 22px;gap:14px}
+.vh{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap}
+.vh h1{margin:0;font-size:22px}.vh p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.vh .grow{flex:1}
+.seg{display:flex;background:#111c26;border:1px solid var(--line2);border-radius:10px;padding:3px}
+.seg button{border:0;background:transparent;padding:5px 12px;border-radius:8px;font-size:12.5px;color:var(--muted)}
+.seg button.on{background:#1e2e3c;color:var(--text)}
+.search{background:#111c26;border:1px solid var(--line2);border-radius:10px;padding:7px 12px;width:220px;outline:none}
+.search:focus{border-color:var(--accent)}
+.tbl-wrap{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:auto;min-height:0}
+table.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{position:sticky;top:0;background:#132029;text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:650;padding:11px 14px;border-bottom:1px solid var(--line2);white-space:nowrap}
+.tbl td{padding:10px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl tr:hover td{background:#131f2a;cursor:pointer}
+.tbl .r{text-align:right}
+.fillc{display:flex;align-items:center;gap:9px;min-width:150px}
+.fillc .b{flex:1;height:7px;border-radius:4px;background:#1f2c38;overflow:hidden}.fillc .b i{display:block;height:100%}
+.tag{font-size:11px;font-weight:650;padding:2px 8px;border-radius:99px;background:#1a2833;color:var(--muted)}
+.tag.ok{background:rgba(60,207,145,.12);color:var(--ok)}.tag.mt{background:rgba(245,165,36,.13);color:var(--amber)}
+.tag.ty{background:rgba(45,212,191,.1);color:var(--accent)}
+
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(4,8,12,.62);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:100;padding:20px}
+.modal[hidden]{display:none}
+.mbox{width:min(560px,100%);max-height:calc(100vh - 40px);overflow:auto;background:#111b25;border:1px solid var(--line2);border-radius:18px;box-shadow:0 40px 100px rgba(0,0,0,.6);animation:mIn .3s cubic-bezier(.2,.8,.2,1)}
+.mbox.wide{width:min(760px,100%)}
+@keyframes mIn{from{transform:translateY(14px) scale(.98);opacity:0}}
+.mh{padding:18px 22px 12px;display:flex;gap:12px;align-items:flex-start;border-bottom:1px solid var(--line)}
+.mh h3{margin:0;font-size:18px}.mh p{margin:3px 0 0;color:var(--muted);font-size:12.5px}
+.mh .x{margin-left:auto;border:0;background:transparent;color:var(--muted);font-size:22px;line-height:1}
+.mb{padding:16px 22px}
+.mf{padding:12px 22px 18px;display:flex;justify-content:flex-end;gap:10px;align-items:center}
+.mf .grow{flex:1;font-size:12px;color:var(--muted)}
+.ft2{display:grid;grid-template-columns:1fr 34px 1fr;gap:10px;align-items:center;margin-bottom:16px}
+.ft2 .arr{text-align:center;color:var(--accent);font-size:20px}
+.loc{background:#152230;border:1px solid var(--line2);border-radius:12px;padding:11px 12px}
+.loc .n{font-weight:700;font-size:15px}.loc .a{font-size:11.5px;color:var(--muted)}
+.loc .bb{height:8px;border-radius:4px;background:#22303d;margin:9px 0 5px;overflow:hidden;position:relative}
+.loc .bb i{position:absolute;left:0;top:0;bottom:0;border-radius:4px}
+.loc .bb i.after{opacity:.45;background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.35) 0 4px,transparent 4px 8px)}
+.loc .v{font-size:12px;color:var(--muted);display:flex;justify-content:space-between}
+.loc .v b{color:var(--text)}
+.amt{display:flex;gap:12px;align-items:center}
+.amt input[type=range]{flex:1;accent-color:var(--accent)}
+.amt .in{display:flex;align-items:center;background:#0d1620;border:1px solid var(--line2);border-radius:10px;padding:0 10px}
+.amt .in input{width:92px;border:0;background:transparent;padding:9px 4px;outline:none;text-align:right;font-weight:700;font-size:16px}
+.quick{display:flex;gap:6px;margin-top:10px}
+.quick button{border:1px solid var(--line2);background:#152230;border-radius:8px;padding:4px 10px;font-size:12px}
+.fld{display:grid;gap:5px;margin-bottom:12px;font-size:12.5px;color:var(--muted)}
+.fld select,.fld input{background:#0d1620;border:1px solid var(--line2);border-radius:10px;padding:9px 10px;color:var(--text);outline:none}
+.radio2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.radio2 label{border:1px solid var(--line2);border-radius:12px;padding:11px 12px;cursor:pointer;display:block;background:#152230}
+.radio2 input{display:none}
+.radio2 label:has(input:checked){border-color:var(--accent);box-shadow:0 0 0 3px rgba(45,212,191,.12)}
+.radio2 b{display:block;font-size:13.5px}.radio2 small{color:var(--muted);font-size:11.5px}
+.err{color:var(--bad);font-size:12.5px;min-height:18px;margin-top:8px}
+.chk{display:flex;gap:9px;align-items:center;font-size:13px;margin-top:12px}
+.chk input{accent-color:var(--accent);width:16px;height:16px}
+.sumt{width:100%;border-collapse:collapse;font-size:12.5px}
+.sumt td,.sumt th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}
+.sumt th{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
+.sumt .r{text-align:right}
+
+/* paper note */
+.paper{background:#fff;color:#16202a;border-radius:6px;padding:30px 34px;font-size:12.5px;line-height:1.5}
+.paper .hd{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #16202a;padding-bottom:12px;margin-bottom:16px}
+.paper .lg{font-weight:800;font-size:17px;letter-spacing:.02em}
+.paper .lg small{display:block;font-weight:500;font-size:11px;color:#5b6772;letter-spacing:0}
+.paper h2{margin:0;font-size:18px;text-align:right}.paper h2 small{display:block;font-size:12px;color:#5b6772;font-weight:500}
+.paper table{width:100%;border-collapse:collapse;margin:8px 0 18px}
+.paper td{padding:7px 0;border-bottom:1px solid #e3e7eb}
+.paper td:first-child{color:#5b6772;width:38%}
+.paper .sig{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:30px}
+.paper .sig div{border-top:1px solid #9aa5af;padding-top:6px;color:#5b6772;font-size:11px}
+.paper .demo{margin-top:20px;font-size:10.5px;color:#8a949d;text-align:center}
+
+/* toasts */
+.toasts{position:fixed;right:404px;top:212px;display:grid;gap:8px;z-index:120;justify-items:end;pointer-events:none}
+.toast{background:#17242f;border:1px solid var(--line2);border-left:3px solid var(--accent);border-radius:12px;padding:10px 14px;font-size:13px;box-shadow:0 18px 40px rgba(0,0,0,.45);max-width:420px;display:flex;gap:10px;align-items:center;animation:tIn .35s cubic-bezier(.2,.8,.2,1)}
+.toast.bad{border-left-color:var(--bad)}.toast.warn{border-left-color:var(--amber)}
+.toast .av{width:26px;height:26px;font-size:9.5px;border:0}
+.toast.out{transition:opacity .4s,transform .4s;opacity:0;transform:translateY(8px)}
+@keyframes tIn{from{transform:translateY(12px);opacity:0}}
+
+/* booth / tour */
+.caption{position:fixed;left:calc(68px + (100vw - 68px - 370px)/2);bottom:104px;transform:translateX(-50%);z-index:90;width:min(760px,70vw);background:rgba(10,17,24,.9);backdrop-filter:blur(10px);border:1px solid rgba(45,212,191,.35);border-radius:20px;padding:18px 26px 16px;box-shadow:0 30px 80px rgba(0,0,0,.55);text-align:center;pointer-events:none}
+.caption[hidden]{display:none}
+.caption .st{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:700}
+.caption h2{margin:4px 0 2px;font-size:26px;line-height:1.2}
+.caption p{margin:0;color:var(--muted);font-size:14.5px}
+.caption .dots{display:flex;gap:6px;justify-content:center;margin-top:12px}
+.caption .dots i{width:7px;height:7px;border-radius:50%;background:#2b3b4a}.caption .dots i.on{background:var(--accent);width:22px;border-radius:4px}
+.caption.swap{animation:cap .5s}
+@keyframes cap{from{opacity:.2;transform:translateX(-50%) translateY(8px)}}
+.touchme{position:fixed;top:198px;left:50%;transform:translateX(-50%);z-index:91;background:var(--amber);color:#1b1305;font-weight:700;font-size:13px;padding:7px 16px;border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.4);display:none;pointer-events:none;animation:tm 2.4s ease-in-out infinite}
+body.touring .touchme{display:block}
+body.touring .legend{opacity:0;transition:opacity .4s}
+@keyframes tm{50%{transform:translateX(-50%) scale(1.04)}}
+
+@media (max-width:1250px){.v-twin{grid-template-columns:minmax(0,1fr) 320px}.toasts{right:354px}.caption{left:calc(68px + (100vw - 68px - 320px)/2)}.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.kpi:nth-child(n+4){display:none}}
+@media print{
+  body *{visibility:hidden}
+  .paper,.paper *{visibility:visible}
+  .paper{position:fixed;left:0;top:0;width:100%;border-radius:0}
+  html,body{background:#fff;overflow:visible}
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <nav class="rail">
+    <div class="mark" id="mark"></div>
+    <button class="nav is-on" data-view="twin" aria-label="Digital twin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 16 9 5 9-5"/></svg><span class="tipx">Digital twin</span></button>
+    <button class="nav" data-view="stock" aria-label="Stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="tipx">Stock overview</span></button>
+    <button class="nav" data-view="ledger" aria-label="Movements"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10l3 3v13H4V4h3"/><path d="M8 11h8M8 15h8M8 7h4"/></svg><span class="tipx">Movements &amp; notes</span></button>
+    <div class="sp"></div>
+    <button class="nav" data-act="booth" aria-label="Booth mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m10 8.5 5.5 3.5-5.5 3.5Z" fill="currentColor"/></svg><span class="tipx">Booth mode · guided tour when idle</span></button>
+    <button class="nav" data-act="full" aria-label="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="tipx">Full screen</span></button>
+    <button class="nav" data-act="reset" aria-label="Reset demo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5"/></svg><span class="tipx">Reset demo data</span></button>
+  </nav>
+
+  <header class="top">
+    <div class="brand"><div class="prod" id="bProd"></div><div class="term"><span id="bTerm"></span><span class="badge">DEMO · FICTIONAL DATA</span></div></div>
+    <div class="grow"></div>
+    <div class="clock"><span id="cDate"></span><b id="cTime"></b></div>
+    <div class="onw"><button class="online" id="online" aria-haspopup="dialog"><span class="lv"></span><span class="avs" id="onAvs"></span><b id="onTxt"></b></button><div class="onpop" id="onPop" hidden></div></div>
+    <div class="me"><span class="av" id="meAv"></span><span><span id="meName"></span><small id="meRole"></small></span></div>
+  </header>
+
+  <main class="main">
+    <section class="view v-twin is-on" data-v="twin">
+      <div class="kpis" id="kpis"></div>
+      <div class="stage" id="stage">
+        <svg id="map" role="img" aria-label="Interactive digital twin of the terminal">
+          <defs>
+            <linearGradient id="gBeam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9b8" stop-opacity=".10"/><stop offset="1" stop-color="#ffe9b8" stop-opacity="0"/></linearGradient>
+            <linearGradient id="gWater" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f2d42"/><stop offset=".6" stop-color="#0c2335"/><stop offset="1" stop-color="#0a1c2a"/></linearGradient>
+            <linearGradient id="gGlass" x1="0" x2="1"><stop offset="0" stop-color="#dcebf8" stop-opacity=".34"/><stop offset=".3" stop-color="#dcebf8" stop-opacity=".08"/><stop offset=".75" stop-color="#000" stop-opacity=".10"/><stop offset="1" stop-color="#000" stop-opacity=".34"/></linearGradient>
+            <linearGradient id="gShade" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".42"/></linearGradient>
+            <linearGradient id="gBack" x1="0" x2="1"><stop offset="0" stop-color="#1b2733"/><stop offset="1" stop-color="#0f1820"/></linearGradient>
+            <linearGradient id="gSteel" x1="0" x2="1"><stop offset="0" stop-color="#a9b8c6"/><stop offset=".35" stop-color="#7d8fa1"/><stop offset="1" stop-color="#3b4957"/></linearGradient>
+            <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="rgba(40,52,64,.55)"/><rect width="3" height="7" fill="rgba(245,165,36,.6)"/></pattern>
+            <radialGradient id="gLamp"><stop offset="0" stop-color="#ffe7a3" stop-opacity=".9"/><stop offset="1" stop-color="#ffe7a3" stop-opacity="0"/></radialGradient>
+          </defs>
+          <g id="Gterrain"><g id="Lstatic"></g><g id="Lship"></g><g id="Lcrane"></g><g id="Lunits"></g><g id="Ltrucks"></g></g><g id="Ghall" style="display:none"><g id="Lhstatic"></g><g id="LhB"></g><g id="Lhveh" pointer-events="none"></g><g id="LhF"></g></g><g id="Lhl"></g><g id="Llabels"></g><g id="Lfx"></g>
+        </svg>
+        <div class="mtools">
+          <button class="chip on" data-tg="xray"><span class="sw"></span>X-ray view</button>
+          <button class="chip on" data-tg="labels"><span class="sw"></span>Labels</button>
+          <button class="chip cta" id="shipBtn"></button>
+          <button class="chip cta" id="hallBack" hidden>&larr; Back to terminal</button><span class="crumb" id="crumb" hidden>Terminal &rsaquo; <b>Incoming hall</b></span>
+        </div>
+        <div class="legend" id="legend"></div>
+        <div class="zoom"><button data-z="in" aria-label="Zoom in">+</button><button data-z="out" aria-label="Zoom out">&minus;</button><button data-z="fit" aria-label="Fit"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
+        <div class="hint" id="hint" hidden></div>
+        <div class="tip" id="tip"></div>
+      </div>
+      <div class="tray" id="tray"></div>
+      <aside class="side" id="side"></aside>
+    </section>
+
+    <section class="view v-stock" data-v="stock">
+      <div class="vh">
+        <div><h1>Stock overview</h1><p>Every storage location with product, lot, stock and capacity. Click a row to show it in the digital twin.</p></div>
+        <div class="grow"></div>
+        <div class="seg" id="stFilter"><button class="on" data-f="all">All</button><button data-f="silo">Silos</button><button data-f="bay">Warehouse</button><button data-f="pile">Open yard</button><button data-f="bunker">Incoming hall</button></div>
+        <input class="search" id="stSearch" placeholder="Search location or product…">
+      </div>
+      <div class="tbl-wrap"><table class="tbl" id="stTbl"></table></div>
+    </section>
+
+    <section class="view v-ledger" data-v="ledger">
+      <div class="vh">
+        <div><h1>Movements &amp; notes</h1><p>Every posted movement with its note number and audit trail. Click a row to open the note.</p></div>
+        <div class="grow"></div>
+        <button class="btn" id="csvBtn">Export CSV</button>
+      </div>
+      <div class="tbl-wrap"><table class="tbl" id="lgTbl"></table></div>
+    </section>
+  </main>
+</div>
+
+<div class="modal" id="modal" hidden><div class="mbox" id="mbox"></div></div>
+<div class="toasts" id="toasts"></div>
+<div class="caption" id="caption" hidden></div>
+<div class="touchme">Touch the screen to explore the demo yourself</div>
+
+<script>
+/* FlowWorks embed config.
+   terminal-demo.html?mode=loop  -> autoplaying guided tour that repeats forever (used as the hero "video")
+   terminal-demo.html             -> interactive demo; the guided tour only starts after 60 s idle */
+(function () {
+  var loop = /[?&]mode=loop\b/.test(location.search);
+  window.PORTAL_CONFIG = {
+    product: 'FlowWorks Terminal Insights',
+    terminal: 'Riverside Demo Terminal',
+    logoUrl: 'assets/flowmark.png',
+    boothMode: true,
+    idleSeconds: loop ? 1 : 60,
+    outro: 'Tailored to your terminal, your products and your rules',
+    outroSub: loop ? 'Click to explore the live demo yourself.' : 'Touch the screen to explore the demo yourself.'
+  };
+  if (loop) document.documentElement.classList.add('fw-loop');
+  window.FW_LIGHT = !/[?&]theme=dark\b/.test(location.search);
+  if (window.FW_LIGHT) document.documentElement.classList.add('fw-light');
+})();
+</script>
+<style>.fw-loop .touchme{display:none!important}</style>
+
+<style>
+/* ═══ FlowWorks light theme (default; add ?theme=dark for the original) ═══ */
+.fw-light{
+  --bg:#f4f6f7;--panel:#ffffff;--panel2:#f1f5f5;--line:#e3e8e7;--line2:#d3dcdb;
+  --text:#0e2e2c;--muted:#6b7b79;--dim:#9aa8a6;
+  --accent:#15b5a8;--accent-d:#0f8f85;--amber:#d98e0b;--bad:#e26054;--ok:#22a874;
+}
+.fw-light body{background:var(--bg);color:var(--text)}
+.fw-light .rail,.fw-light .top,.fw-light .side{background:#fff}
+.fw-light .mark{background:linear-gradient(140deg,#e3f6f3,#f4fbfa);box-shadow:inset 0 0 0 1px rgba(21,181,168,.3)}
+.fw-light .nav:hover{background:#eef3f3}
+.fw-light .nav.is-on{background:rgba(21,181,168,.12)}
+.fw-light .nav .tipx,.fw-light .onpop,.fw-light .tip{background:#fff;border-color:var(--line2);box-shadow:0 14px 34px rgba(14,46,44,.14)}
+.fw-light .online{background:#fff}.fw-light .online:hover{background:#f1f5f5}
+.fw-light .av{border-color:#fff}
+.fw-light .onpop li{background:#f4f6f7}
+.fw-light .badge{background:rgba(217,142,11,.12)}
+.fw-light .kpi .bar,.fw-light .pbar .b,.fw-light .fillc .b,.fw-light .hlist li .b,.fw-light .tip .bar{background:#e6ecec}
+.fw-light .kpi,.fw-light .card,.fw-light .tray,.fw-light .tbl-wrap{box-shadow:0 2px 8px rgba(14,46,44,.05)}
+.fw-light .stage{background:radial-gradient(1200px 700px at 55% 35%,#f7fafa 0%,#eaf0f1 55%,#dfe7e9 100%)}
+.fw-light .chip,.fw-light .zoom button,.fw-light .crumb{background:rgba(255,255,255,.94);box-shadow:0 2px 8px rgba(14,46,44,.08)}
+.fw-light .chip:hover,.fw-light .zoom button:hover{background:#f1f5f5}
+.fw-light .chip .sw{background:#cdd7d8}
+.fw-light .legend{background:rgba(255,255,255,.9)}
+.fw-light .mv{background:#fff8ea}
+.fw-light .btn{background:#fff}.fw-light .btn:hover{background:#f1f5f5}
+.fw-light .btn.pri{background:linear-gradient(180deg,#1cc4b6,#13a397);color:#fff}
+.fw-light .btn.warn{background:#fff}
+.fw-light .ph .back{background:#fff}
+.fw-light .ph .stt{background:rgba(34,168,116,.12)}
+.fw-light .hlist li{background:#f4f6f7}
+.fw-light .seg,.fw-light .search{background:#fff}
+.fw-light .seg button.on{background:#e3f4f2;color:var(--text)}
+.fw-light .tbl th{background:#f1f5f5}
+.fw-light .tbl tr:hover td{background:#f4f8f8}
+.fw-light .tag{background:#eef2f2}
+.fw-light .modal{background:rgba(14,46,44,.35)}
+.fw-light .mbox{background:#fff;box-shadow:0 40px 100px rgba(14,46,44,.25)}
+.fw-light .loc,.fw-light .quick button,.fw-light .radio2 label{background:#f4f6f7}
+.fw-light .loc .bb{background:#e3e9ea}
+.fw-light .amt .in,.fw-light .fld select,.fw-light .fld input{background:#fff}
+.fw-light .toast{background:#fff;box-shadow:0 18px 40px rgba(14,46,44,.16)}
+.fw-light .caption{background:rgba(255,255,255,.95);border-color:rgba(21,181,168,.4);box-shadow:0 30px 80px rgba(14,46,44,.22)}
+.fw-light .caption .dots i{background:#d3dcdb}
+.fw-light .gauge svg circle:first-child{stroke:#e6ecec}
+.fw-light .gauge svg text{fill:#0e2e2c}
+/* map */
+.fw-light #gWater stop:nth-child(1){stop-color:#b9dcea}
+.fw-light #gWater stop:nth-child(2){stop-color:#a9d2e4}
+.fw-light #gWater stop:nth-child(3){stop-color:#9ccbdf}
+.fw-light #gBack stop:nth-child(1){stop-color:#e4ebef}
+.fw-light #gBack stop:nth-child(2){stop-color:#cbd6dc}
+.fw-light .wave{stroke:rgba(255,255,255,.75)}
+.fw-light #Lstatic text,.fw-light #Lunits text,.fw-light #Lhstatic text,.fw-light #LhB text,.fw-light #LhF text{fill:rgba(14,46,44,.42)}
+.fw-light #Lstatic path[stroke^="rgba(150"]{stroke:rgba(14,46,44,.06)}
+.fw-light .lbl rect{fill:rgba(255,255,255,.95);stroke:rgba(14,46,44,.16)}
+.fw-light .lbl text{fill:#3b5552}.fw-light .lbl text .k{fill:#0e2e2c}
+.fw-light .lbl.sel rect{stroke:var(--accent)}
+.fw-light .fp{fill:rgba(21,181,168,.12)}
+.fw-light .fp.hov{stroke:rgba(14,46,44,.45);fill:rgba(14,46,44,.04)}
+.fw-light body.flowing .belt{stroke:rgba(21,181,168,.9)}
+</style>
+<script>
+(function () {
+'use strict';
+var CFG = Object.assign({
+  product: 'Terminal Portal',
+  terminal: 'Riverside Demo Terminal',
+  logoUrl: '',
+  userName: 'Demo User',
+  userRole: 'Terminal operator',
+  boothMode: true,          // guided tour starts after idleSeconds without interaction
+  idleSeconds: 45,
+  hallBunkers: 10,         // number of bunkers inside the incoming hall (4-16)
+  colleagues: true,         // simulated colleagues registering truck receipts
+  outro: 'Tailored to your terminal, your products and your rules'
+}, window.PORTAL_CONFIG || {});
+
+/* ============================== helpers ============================== */
+function $(s, r) { return (r || document).querySelector(s); }
+function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+function fmt(n) { return Math.round(n).toLocaleString('en-GB'); }
+function pct(a, b) { return b > 0 ? Math.round(a / b * 100) : 0; }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function hhmm(d) { return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+function shade(hex, f) {
+  var n = parseInt(hex.slice(1), 16), r = n >> 16, g = n >> 8 & 255, b = n & 255;
+  if (f <= 1) { r *= f; g *= f; b *= f; } else { var k = f - 1; r += (255 - r) * k; g += (255 - g) * k; b += (255 - b) * k; }
+  return '#' + [r, g, b].map(function (v) { return Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0'); }).join('');
+}
+function ease(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+function initials(n) { var w = String(n).split(/\s+/); return ((w[0] || '?')[0] + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase(); }
+var AVC = ['#1f8fb8', '#8b5cf6', '#e07a3f', '#2fa36b', '#c2417a'];
+function avColor(n) { var h = 0; String(n).split('').forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) >>> 0; }); return AVC[h % AVC.length]; }
+
+/* ============================== isometric projection ============================== */
+var K = 0.8660254, SC = 4, RX = 1.2247449 * SC, RY = 0.7071068 * SC;
+function P(x, y, z) { return [(x - y) * K * SC, (x + y) * 0.5 * SC - (z || 0) * SC]; }
+function f1(n) { return Math.round(n * 10) / 10; }
+function pp(a) { return a.map(function (p) { var q = P(p[0], p[1], p[2] || 0); return f1(q[0]) + ',' + f1(q[1]); }).join(' '); }
+var LIGHTMAP = window.FW_LIGHT ? {
+  '#15231c': '#cfe2d3', '#16202a': '#dfe6e8', '#1e2a35': '#cbd5d8', '#1b252f': '#bfc9cd', '#202b36': '#d0d9dc',
+  '#465665': '#9eabb4', '#334250': '#8c9aa5', '#2a3744': '#b3bec4', '#1c2731': '#d3dbde', '#2f3e4c': '#b7c4ca',
+  '#3d4d5c': '#a8b5bc', '#3a4a59': '#afbbc2', '#273645': '#c6d1d6', '#33424f': '#a7b4bb', '#2a3845': '#a9b6bd',
+  '#34434f': '#b8c4ca', '#2a3946': '#b3c0c7', '#1f2a35': '#d2dadd', '#3f5060': '#c4cfd5', '#344453': '#b2bec5',
+  '#5a6672': '#9ba7b0', '#19232d': '#e2e8ea', '#2b3946': '#bec9cf', '#4d5c6b': '#8e9ba5', '#d5dee7': '#c3ced8'
+} : null;
+function tc(c) { return LIGHTMAP && LIGHTMAP[c] || c; }
+function lt(s) { return LIGHTMAP ? s.replace(/(fill|stroke)="(#[0-9a-f]{6})"/g, function (m, k, c) { return k + '="' + tc(c) + '"'; }) : s; }
+function poly(a, fill, at) { fill = tc(fill); return '<polygon points="' + pp(a) + '" fill="' + fill + '" ' + (at || '') + '/>'; }
+function box(x0, y0, x1, y1, z0, z1, c, at) {
+  c = tc(c);
+  at = at || '';
+  return poly([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], shade(c, 1.14), at) +
+    poly([[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]], shade(c, .8), at) +
+    poly([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], shade(c, .62), at);
+}
+// a heap of bulk cargo: frustum with separate insets [left, back, right, front]
+function heap(x0, y0, x1, y1, h, ins, c, zb) {
+  c = tc(c);
+  if (h <= 0.05) return '';
+  zb = zb || 0;
+  var a = ins[0], b = ins[1], cc = ins[2], d = ins[3], w = x1 - x0, dp = y1 - y0, k;
+  if (a + cc > w - .6) { k = (w - .6) / (a + cc); a *= k; cc *= k; }
+  if (b + d > dp - .6) { k = (dp - .6) / (b + d); b *= k; d *= k; }
+  var T = [[x0 + a, y0 + b, zb + h], [x1 - cc, y0 + b, zb + h], [x1 - cc, y1 - d, zb + h], [x0 + a, y1 - d, zb + h]];
+  var B = [[x0, y0, zb], [x1, y0, zb], [x1, y1, zb], [x0, y1, zb]];
+  return poly([B[0], B[1], T[1], T[0]], shade(c, .97)) + poly([B[3], B[0], T[0], T[3]], shade(c, .9)) +
+    poly(T, shade(c, 1.1)) + poly([B[1], B[2], T[2], T[1]], shade(c, .74)) + poly([B[2], B[3], T[3], T[2]], shade(c, .6));
+}
+function cylSide(cx, cy, r, z0, z1) {
+  var a = P(cx, cy, z0), b = P(cx, cy, z1), rx = RX * r, ry = RY * r;
+  return 'M' + f1(b[0] - rx) + ',' + f1(b[1]) + 'L' + f1(a[0] - rx) + ',' + f1(a[1]) + 'A' + f1(rx) + ',' + f1(ry) + ' 0 0 0 ' + f1(a[0] + rx) + ',' + f1(a[1]) +
+    'L' + f1(b[0] + rx) + ',' + f1(b[1]) + 'A' + f1(rx) + ',' + f1(ry) + ' 0 0 0 ' + f1(b[0] - rx) + ',' + f1(b[1]) + 'Z';
+}
+function frontArc(cx, cy, r, z) { var c = P(cx, cy, z), rx = RX * r; return 'M' + f1(c[0] - rx) + ',' + f1(c[1]) + 'A' + f1(rx) + ',' + f1(RY * r) + ' 0 0 0 ' + f1(c[0] + rx) + ',' + f1(c[1]); }
+function ell(cx, cy, r, z, at) { var c = P(cx, cy, z); return '<ellipse cx="' + f1(c[0]) + '" cy="' + f1(c[1]) + '" rx="' + f1(RX * r) + '" ry="' + f1(RY * r) + '" ' + (at || '') + '/>'; }
+function line(a, b, at) { var p = P(a[0], a[1], a[2] || 0), q = P(b[0], b[1], b[2] || 0); return '<line x1="' + f1(p[0]) + '" y1="' + f1(p[1]) + '" x2="' + f1(q[0]) + '" y2="' + f1(q[1]) + '" ' + (at || '') + '/>'; }
+
+/* ============================== demo data ============================== */
+var PRODUCTS = {
+  WHT: { name: 'Wheat', color: '#e2b84d' },
+  SBM: { name: 'Soybean meal', color: '#c47f47' },
+  PEL: { name: 'Wood pellets', color: '#9a7350' },
+  NPK: { name: 'Fertiliser NPK', color: '#7aa5dc' },
+  SLT: { name: 'De-icing salt', color: window.FW_LIGHT ? '#b9c6d2' : '#d5dee7' }
+};
+var QUAL = { WHT: 'Moisture 12.9 % · protein 11.6 %', SBM: 'Moisture 11.8 % · protein 47.2 %', PEL: 'Moisture 7.4 % · fines 0.8 %', NPK: '15-15-15 · moisture 0.9 %', SLT: 'Grain 0–5 mm · NaCl 98.6 %' };
+var AREA = { silo: 'Silo battery', bay: 'Warehouse A', pile: 'Open yard', bunker: 'Incoming hall', hold: 'Vessel', gate: 'Truck gate' };
+var COLLEAGUES = [{ name: 'Alex Moreau', role: 'Shift lead', view: 'Stock overview' }, { name: 'Jordan Lee', role: 'Planner', view: 'Quay planning' }];
+var VESSELS = ['MV Northern Lark', 'MV Blue Heron', 'MV Kestrel Bay', 'MV Silver Tern'];
+var GATE = { id: 'GATE', kind: 'gate', label: 'Truck gate', area: 'Truck gate', cap: Infinity, status: 'ok' };
+var DOOR = { id: 'DOOR', kind: 'gate', label: 'Intake door', area: 'Incoming hall', cap: Infinity, status: 'ok' };
+var NB = Math.max(4, Math.min(16, Math.round((+CFG.hallBunkers || 10) / 2) * 2));
+var HALL = { x0: 138, y0: 30, x1: 180, y1: 80, h: 12, ridge: 17 }, HW = 120, HD = 70;
+function hallLayout(n) { var per = n / 2, W = HW / per, out = []; for (var i = 0; i < n; i++) { var r = i < per ? 0 : 1, j = r ? i - per : i; out.push({ row: r, x0: j * W, x1: (j + 1) * W, y0: r ? 46 : 0, y1: r ? 70 : 24 }); } return out; }
+
+var lotN = 300;
+function newLot() { lotN += 7; return 'LOT-26-' + lotN; }
+function seedUnits() {
+  var U = {};
+  function mk(id, kind, g, cap, p, t, st) { U[id] = { id: id, kind: kind, g: g, cap: cap, label: id, area: AREA[kind], product: p || null, t: p ? t : 0, lot: p ? newLot() : '', q: p ? QUAL[p] : '', status: st || 'ok' }; }
+  [['S01', 40, 22, 'WHT', 2140], ['S02', 58, 22, 'WHT', 2860], ['S03', 76, 22, 'WHT', 1210], ['S04', 94, 22, null, 0],
+   ['S05', 40, 40, 'SBM', 2450], ['S06', 58, 40, 'SBM', 990], ['S07', 76, 40, null, 0, 'maint'], ['S08', 94, 40, 'NPK', 1800]]
+    .forEach(function (s) { mk(s[0], 'silo', { cx: s[1], cy: s[2], r: 7.4, H: 30 }, 3000, s[3], s[4], s[5]); });
+  [['A1', 'PEL', 3900], ['A2', 'PEL', 1500], ['A3', null, 0], ['A4', 'NPK', 4200], ['A5', 'SLT', 2600], ['A6', null, 0]]
+    .forEach(function (s, i) { mk(s[0], 'bay', { x0: 30 + i * 15 + (i ? .45 : 0), y0: 70, x1: 30 + (i + 1) * 15 - (i < 5 ? .45 : 0), y1: 98 }, 5000, s[1], s[2]); });
+  [['Y1', -18, 14, 'SLT', 14200], ['Y2', 94, 124, 'PEL', 9800]]
+    .forEach(function (s) { mk(s[0], 'pile', { x0: 140, y0: s[1], x1: 176, y1: s[2] }, 20000, s[3], s[4]); });
+  var BS = [['WHT', 1850], ['WHT', 2240], ['SBM', 960], ['NPK', 1720], [null, 0], ['PEL', 2050], ['SLT', 1480], [null, 0], ['WHT', 620], ['NPK', 2310]];
+  hallLayout(NB).forEach(function (g, i) { var b = BS[i % BS.length]; mk('B' + ('0' + (i + 1)).slice(-2), 'bunker', g, 2500, b[0], b[1]); });
+  return U;
+}
+function seedLedger() {
+  var now = Date.now(), m = 60000, L = [], n = 4100;
+  function add(ago, type, f, t, p, tt, user) { L.push({ no: 'MV-26-' + (++n), at: new Date(now - ago * m), type: type, fromId: f, toId: t, from: f === 'GATE' ? 'Truck gate' : f === 'DOOR' ? 'Intake door' : f, to: t === 'GATE' ? 'Truck gate' : t, product: p, t: tt, user: user }); }
+  add(352, 'Truck receipt', 'GATE', 'Y1', 'SLT', 640, 'Alex Moreau');
+  add(331, 'Internal transfer', 'A2', 'A1', 'PEL', 900, 'Alex Moreau');
+  add(296, 'Truck dispatch', 'S05', 'GATE', 'SBM', 310, 'Jordan Lee');
+  add(248, 'Truck receipt', 'GATE', 'A4', 'NPK', 420, 'Alex Moreau');
+  add(203, 'Internal transfer', 'S04', 'S03', 'WHT', 760, CFG.userName);
+  add(175, 'Truck receipt', 'GATE', 'Y2', 'PEL', 1150, 'Jordan Lee');
+  add(139, 'Truck receipt', 'DOOR', 'B02', 'WHT', 540, 'Alex Moreau');
+  add(121, 'Truck dispatch', 'A5', 'GATE', 'SLT', 280, 'Alex Moreau');
+  add(84, 'Internal transfer', 'S06', 'S05', 'SBM', 540, CFG.userName);
+  add(62, 'Internal transfer', 'B09', 'B01', 'WHT', 380, CFG.userName);
+  add(47, 'Truck receipt', 'GATE', 'S08', 'NPK', 365, 'Jordan Lee');
+  add(31, 'Truck receipt', 'DOOR', 'B10', 'NPK', 290, 'Jordan Lee');
+  add(18, 'Truck dispatch', 'Y1', 'GATE', 'SLT', 220, 'Alex Moreau');
+  return { L: L, n: n };
+}
+function seedActivity() {
+  return S.ledger.slice(-5).reverse().map(function (e) { return { at: e.at, user: e.user, text: describe(e) }; });
+}
+
+var S;
+function freshState() {
+  lotN = 300;
+  var lg = seedLedger();
+  S = { units: seedUnits(), vessel: null, drafts: [], ledger: lg.L, seq: lg.n, activity: [], sel: null, pick: null, posting: false, busy: 0 };
+  S.activity = seedActivity();
+}
+
+/* ============================== model ============================== */
+function node(id) {
+  if (id === 'GATE') return GATE;
+  if (id === 'DOOR') return DOOR;
+  if (S.units[id]) return S.units[id];
+  if (S.vessel) for (var i = 0; i < S.vessel.holds.length; i++) if (S.vessel.holds[i].id === id) return S.vessel.holds[i];
+  return null;
+}
+function allNodes() { var a = Object.keys(S.units).map(function (k) { return S.units[k]; }); if (S.vessel) a = a.concat(S.vessel.holds); return a; }
+function snapshot() { var m = {}; allNodes().forEach(function (n) { m[n.id] = { product: n.product, t: n.t }; }); return m; }
+function applyTo(m, d) {
+  if (d.from !== 'GATE' && m[d.from]) { var a = m[d.from]; a.t = Math.max(0, a.t - d.t); if (a.t < .5) { a.t = 0; a.product = null; } }
+  if (d.to !== 'GATE' && m[d.to]) { var b = m[d.to]; b.t += d.t; b.product = d.product; }
+}
+function proj() { var m = snapshot(); S.drafts.forEach(function (d) { applyTo(m, d); }); return m; }
+function planned(id) { return S.drafts.some(function (d) { return d.from === id || d.to === id; }); }
+function mtype(f, t) {
+  var A = node(f) || {}, B = node(t) || {};
+  if (A.kind === 'gate') return 'Truck receipt';
+  if (B.kind === 'gate') return 'Truck dispatch';
+  if (B.kind === 'hold') return 'Vessel loading';
+  if (A.kind === 'hold') return 'Vessel discharge';
+  return 'Internal transfer';
+}
+function check(f, t) {
+  if (f === t) return { err: 'Choose a different destination' };
+  var A = node(f), B = node(t);
+  if (!A || !B) return { err: 'Drop the movement on a storage location' };
+  if (A.kind === 'gate' && B.kind === 'gate') return { err: 'Choose a storage location' };
+  if (A.kind === 'gate' && B.kind === 'hold') return { err: 'Trucks cannot load the vessel directly' };
+  if (A.kind === 'hold' && B.kind === 'gate') return { err: 'Discharge the vessel into storage first' };
+  if (A.kind === 'hold' && B.kind === 'hold') return { err: 'Hold-to-hold shifting is not part of this demo' };
+  if (A.status === 'maint') return { err: A.label + ' is blocked for maintenance' };
+  if (B.status === 'maint') return { err: B.label + ' is blocked for maintenance' };
+  if ((A.kind === 'hold' || B.kind === 'hold') && (!S.vessel || S.vessel.phase !== 'berthed')) return { err: 'The vessel is not alongside yet' };
+  var m = proj(), a = m[f] || { t: Infinity, product: null }, b = m[t] || { t: 0, product: null };
+  if (A.kind !== 'gate' && a.t <= 0) return { err: A.label + ' is empty' + (S.drafts.length ? ' after the planned movements' : '') };
+  var product = A.kind === 'gate' ? b.product : a.product;
+  if (A.kind !== 'gate' && b.product && b.product !== a.product) return { err: B.label + ' holds ' + PRODUCTS[b.product].name + ' · products cannot be mixed' };
+  var free = B.kind === 'gate' ? Infinity : B.cap - b.t;
+  if (free < 1) return { err: B.label + ' is full' + (S.drafts.length ? ' after the planned movements' : '') };
+  var avail = A.kind === 'gate' ? Infinity : a.t;
+  return { err: null, max: Math.floor(Math.min(avail, free, A.kind === 'gate' || B.kind === 'gate' ? 1500 : Infinity)), product: product };
+}
+function canSource(id) {
+  var n = node(id); if (!n) return false;
+  if (n.kind === 'gate') return true;
+  if (n.status === 'maint') return false;
+  if (n.kind === 'hold' && (!S.vessel || S.vessel.phase !== 'berthed')) return false;
+  var m = proj(); return m[id] && m[id].t > 0;
+}
+function describe(e) {
+  var p = PRODUCTS[e.product] ? PRODUCTS[e.product].name : '';
+  if (e.type === 'Truck receipt') return 'registered a truck receipt · ' + fmt(e.t) + ' t ' + p + ' into ' + e.to;
+  if (e.type === 'Truck dispatch') return 'dispatched ' + fmt(e.t) + ' t ' + p + ' from ' + e.from + ' by truck';
+  if (e.type === 'Vessel loading') return 'loaded ' + fmt(e.t) + ' t ' + p + ' from ' + e.from + ' into ' + e.to;
+  if (e.type === 'Vessel discharge') return 'discharged ' + fmt(e.t) + ' t ' + p + ' from ' + e.from + ' into ' + e.to;
+  return 'transferred ' + fmt(e.t) + ' t ' + p + ' from ' + e.from + ' to ' + e.to;
+}
+function logActivity(user, text) { S.activity.unshift({ at: new Date(), user: user, text: text, fresh: true }); S.activity = S.activity.slice(0, 14); }
+function commit(d, user) {
+  var A = node(d.from), B = node(d.to);
+  var lot = A.kind === 'gate' ? newLot() : A.lot;
+  if (A.kind !== 'gate') { A.t = Math.max(0, A.t - d.t); if (A.t < .5) { A.t = 0; A.product = null; A.lot = ''; A.q = ''; } }
+  if (B.kind !== 'gate') { var wasEmpty = !B.product || B.t <= 0; B.t += d.t; B.product = d.product; if (wasEmpty) { B.lot = lot || newLot(); B.q = QUAL[d.product] || ''; } }
+  var e = { no: 'MV-26-' + (++S.seq), at: new Date(), type: mtype(d.from, d.to), fromId: d.from, toId: d.to, from: lbl(d.from), to: lbl(d.to), product: d.product, t: d.t, user: user || CFG.userName, lot: lot };
+  S.ledger.push(e);
+  logActivity(e.user, describe(e));
+  return e;
+}
+function lbl(id) { var n = node(id); if (!n) return id; if (n.kind === 'hold') return n.label + ' · ' + S.vessel.name; return n.label; }
+
+/* ============================== map rendering ============================== */
+var svg = $('#map'), L = {}; ['static', 'ship', 'crane', 'units', 'trucks', 'hl', 'labels', 'fx', 'hstatic', 'hB', 'hveh', 'hF'].forEach(function (k) { L[k] = $('#L' + k); });
+var VIEW = { xray: true, labels: true };
+var VB0T = { x: -660, y: -95, w: 1510, h: 900 }, VB = Object.assign({}, VB0T);
+function setVB(v) { VB = v; svg.setAttribute('viewBox', f1(v.x) + ' ' + f1(v.y) + ' ' + f1(v.w) + ' ' + f1(v.h)); }
+
+function tree(x, y, s) {
+  s = s || 1;
+  return ell(x + .8, y + .8, 1.6 * s, 0, 'fill="rgba(0,0,0,.35)"') + line([x, y, 0], [x, y, 2.5 * s], 'stroke="#3b2f25" stroke-width="2"') +
+    ell(x, y, 2.1 * s, 3.6 * s, 'fill="#1d4a3a"') + ell(x - .3, y - .3, 1.5 * s, 4.6 * s, 'fill="#256049"');
+}
+function mast(x, y) {
+  var t = P(x, y, 19);
+  return line([x, y, 0], [x, y, 19], 'stroke="#4d5c6b" stroke-width="1.6"') + '<circle cx="' + f1(t[0]) + '" cy="' + f1(t[1]) + '" r="16" fill="url(#gLamp)" opacity=".55"/>' +
+    '<circle cx="' + f1(t[0]) + '" cy="' + f1(t[1]) + '" r="2.2" fill="#fff1c4"/>';
+}
+function renderStatic() {
+  var s = '';
+  s += box(-150, -420, -95, 520, -3, .5, '#15231c');
+  s += poly([[-95, -420, -1], [0, -420, -1], [0, 520, -1], [-95, 520, -1]], 'url(#gWater)');
+  [-86, -74, -60, -47, -34].forEach(function (x, i) { var a = P(x, -320, -1), b = P(x, 420, -1); s += '<line class="wave" x1="' + f1(a[0]) + '" y1="' + f1(a[1]) + '" x2="' + f1(b[0]) + '" y2="' + f1(b[1]) + '" style="animation-duration:' + (11 + i * 2.5) + 's"/>'; });
+  s += box(0, -25, 210, 178, -7, 0, '#16202a');
+  var gl = '', x, y, a, b;
+  for (x = 20; x < 210; x += 10) { a = P(x, -25, 0); b = P(x, 178, 0); gl += 'M' + f1(a[0]) + ',' + f1(a[1]) + 'L' + f1(b[0]) + ',' + f1(b[1]); }
+  for (y = -15; y < 178; y += 10) { a = P(0, y, 0); b = P(210, y, 0); gl += 'M' + f1(a[0]) + ',' + f1(a[1]) + 'L' + f1(b[0]) + ',' + f1(b[1]); }
+  s += '<path d="' + gl + '" stroke="rgba(150,185,215,.05)" stroke-width="1" fill="none"/>';
+  // quay apron, edge marking, bollards
+  s += poly([[0, -25, .02], [16, -25, .02], [16, 178, .02], [0, 178, .02]], '#1e2a35');
+  s += line([.8, -25, .05], [.8, 178, .05], 'stroke="#d9b13b" stroke-width="2" stroke-dasharray="10 8" opacity=".75"');
+  for (y = 26; y <= 146; y += 15) s += ell(2.2, y, .55, .9, 'fill="#4f5d6b"') + ell(2.2, y, .55, 1.4, 'fill="#73828f"');
+  s += '<text x="' + f1(P(9, 160, 0)[0]) + '" y="' + f1(P(9, 160, 0)[1]) + '" fill="rgba(200,220,235,.35)" font-size="13" font-weight="700" letter-spacing="3" transform="rotate(-30 ' + f1(P(9, 160, 0)[0]) + ' ' + f1(P(9, 160, 0)[1]) + ')">BERTH 1</text>';
+  // roads
+  s += poly([[16, 149, .03], [212, 149, .03], [212, 162, .03], [16, 162, .03]], '#1b252f');
+  s += line([18, 155.5, .06], [176, 155.5, .06], 'stroke="rgba(230,236,240,.25)" stroke-width="1.5" stroke-dasharray="12 12"');
+  s += poly([[16, 104, .03], [26, 104, .03], [26, 149, .03], [16, 149, .03]], '#1b252f');
+  s += poly([[126, -20, .03], [134, -20, .03], [134, 149, .03], [126, 149, .03]], '#1b252f');
+  // yard pads
+  [[-18, 14], [94, 124]].forEach(function (r) { s += poly([[138, r[0] - 2, .04], [178, r[0] - 2, .04], [178, r[1] + 2, .04], [138, r[1] + 2, .04]], '#202b36', 'stroke="rgba(255,255,255,.06)"'); });
+  s += '<text x="' + f1(P(186, -4, 0)[0]) + '" y="' + f1(P(186, -4, 0)[1]) + '" fill="rgba(200,220,235,.28)" font-size="12" font-weight="700" letter-spacing="3" transform="rotate(30 ' + f1(P(186, -4, 0)[0]) + ' ' + f1(P(186, -4, 0)[1]) + ')">OPEN YARD</text>';
+  // conveyors from quay hoppers
+  s += box(9, 27, 14, 35, 0, 4.5, '#465665') + box(14, 30.2, 31, 31.8, 0, 1.3, '#334250');
+  s += line([14, 31, 1.35], [31, 31, 1.35], 'class="belt"');
+  s += box(9, 82, 14, 90, 0, 4.5, '#465665') + box(14, 85.2, 28, 86.8, 0, 1.3, '#334250');
+  s += line([14, 86, 1.35], [28, 86, 1.35], 'class="belt"');
+  // weighbridge
+  s += poly([[174, 150.5, .06], [190, 150.5, .06], [190, 160.5, .06], [174, 160.5, .06]], '#2a3744', 'stroke="#3d4e5e"');
+  L.static.innerHTML = lt(s);
+}
+
+function drawSilo(u, m) {
+  var g = u.g, prod = u.product ? PRODUCTS[u.product] : null, fill = u.t / u.cap, s = '', mt = u.status === 'maint';
+  s += ell(g.cx + 2, g.cy + 2, g.r * 1.08, 0, 'fill="rgba(0,0,0,.38)"');
+  s += '<path d="' + cylSide(g.cx, g.cy, g.r + .7, 0, 1.4) + '" fill="#2a3845"/>' + ell(g.cx, g.cy, g.r + .7, 1.4, 'fill="#34434f"');
+  if (VIEW.xray) {
+    s += '<path d="' + cylSide(g.cx, g.cy, g.r, 1.4, g.H) + '" fill="url(#gBack)"/>';
+    if (prod && fill > 0) {
+      var zf = 1.4 + (g.H - 1.8) * fill;
+      s += '<path d="' + cylSide(g.cx, g.cy, g.r * .9, 1.4, zf) + '" fill="' + prod.color + '"/><path d="' + cylSide(g.cx, g.cy, g.r * .9, 1.4, zf) + '" fill="url(#gShade)"/>' +
+        ell(g.cx, g.cy, g.r * .9, zf, 'fill="' + shade(prod.color, 1.18) + '"');
+    }
+    var pm = m[u.id];
+    if (pm && planned(u.id) && Math.abs(pm.t - u.t) > .5) {
+      var zp = 1.4 + (g.H - 1.8) * Math.min(1, pm.t / u.cap);
+      s += ell(g.cx, g.cy, g.r * .92, zp, 'fill="none" stroke="#f5a524" stroke-width="2" stroke-dasharray="5 4"');
+    }
+    s += '<path d="' + cylSide(g.cx, g.cy, g.r, 1.4, g.H) + '" fill="url(#gGlass)" stroke="rgba(190,215,235,.32)" stroke-width="1"/>';
+    [8, 15.5, 23].forEach(function (z) { s += '<path d="' + frontArc(g.cx, g.cy, g.r, z) + '" fill="none" stroke="rgba(190,215,235,.16)" stroke-width="1"/>'; });
+    s += ell(g.cx, g.cy, g.r, g.H, 'fill="rgba(160,190,215,.07)" stroke="rgba(190,215,235,.5)" stroke-width="1"');
+  } else {
+    s += '<path d="' + cylSide(g.cx, g.cy, g.r, 1.4, g.H) + '" fill="url(#gSteel)"/>';
+    [8, 15.5, 23].forEach(function (z) { s += '<path d="' + frontArc(g.cx, g.cy, g.r, z) + '" fill="none" stroke="rgba(30,40,50,.35)" stroke-width="1"/>'; });
+    s += ell(g.cx, g.cy, g.r, g.H, 'fill="#b9c6d2"');
+    if (prod) s += '<path d="' + cylSide(g.cx, g.cy, g.r * 1.002, 3, 6) + '" fill="' + prod.color + '" opacity=".9"/>';
+  }
+  if (mt) s += '<path d="' + cylSide(g.cx, g.cy, g.r, 1.4, g.H) + '" fill="url(#hatch)" opacity=".55"/>';
+  var t = P(g.cx, g.cy, g.H), ap = P(g.cx, g.cy, g.H + 3.4), rx = RX * g.r, ry = RY * g.r;
+  s += '<path d="M' + f1(t[0] - rx) + ',' + f1(t[1]) + 'L' + f1(ap[0]) + ',' + f1(ap[1]) + 'L' + f1(t[0] + rx) + ',' + f1(t[1]) + 'A' + f1(rx) + ',' + f1(ry) + ' 0 0 1 ' + f1(t[0] - rx) + ',' + f1(t[1]) + 'Z" fill="' + (VIEW.xray ? 'rgba(175,200,220,.16)' : '#9fb0c0') + '" stroke="rgba(190,215,235,.45)" stroke-width="1"/>';
+  return '<g class="u" data-unit="' + u.id + '">' + s + '</g>';
+}
+function drawBay(u) {
+  var g = u.g, prod = u.product ? PRODUCTS[u.product] : null, fill = u.t / u.cap;
+  var s = poly([[g.x0, g.y0, .06], [g.x1, g.y0, .06], [g.x1, 103.5, .06], [g.x0, 103.5, .06]], '#1c2731');
+  if (prod && fill > 0) { var h = 1 + 8.2 * Math.pow(fill, .7); s += heap(g.x0 + .5, g.y0 + .3, g.x1 - .5, g.y1, h, [h * .3, h * .12, h * .3, h * 1.15], prod.color); }
+  if (u.status === 'maint') s += poly([[g.x0, g.y0, .1], [g.x1, g.y0, .1], [g.x1, g.y1, .1], [g.x0, g.y1, .1]], 'url(#hatch)', 'opacity=".7"');
+  var c = P((g.x0 + g.x1) / 2, 101, 0);
+  s += '<text x="' + f1(c[0]) + '" y="' + f1(c[1] + 4) + '" fill="rgba(220,232,242,.45)" font-size="11" font-weight="700" text-anchor="middle" transform="rotate(30 ' + f1(c[0]) + ' ' + f1(c[1] + 4) + ')">' + u.id + '</text>';
+  return '<g class="u" data-unit="' + u.id + '">' + s + '</g>';
+}
+function drawHall() {
+  var s = '', bays = ['A1', 'A2', 'A3', 'A4', 'A5', 'A6'];
+  s += box(28, 67.5, 122, 70, 0, 12, '#2f3e4c', 'pointer-events="none"');
+  s += box(27.5, 67.5, 30, 104, 0, 12, '#2f3e4c', 'pointer-events="none"');
+  bays.forEach(function (id, i) {
+    s += drawBay(S.units[id]);
+    if (i < 5) { var x = 45 + i * 15; s += box(x - .45, 70, x + .45, 96, 0, 6.5, '#3d4d5c', 'pointer-events="none"'); }
+  });
+  s += '<g pointer-events="none" opacity=".35">' + box(120, 67.5, 122.5, 104, 0, 12, '#3a4a59') + '</g>';
+  var tr = '';
+  for (var x = 28; x <= 122; x += 15.67) { tr += pp([[x, 67.5, 12], [x, 85.8, 17.5], [x, 104, 12]]).replace(/^/, 'M').replace(/ /g, 'L') + ' '; }
+  var r0 = P(28, 85.8, 17.5), r1 = P(122, 85.8, 17.5);
+  s += '<path d="' + tr + 'M' + f1(r0[0]) + ',' + f1(r0[1]) + 'L' + f1(r1[0]) + ',' + f1(r1[1]) + '" stroke="rgba(170,200,225,.22)" stroke-width="1.2" fill="none" pointer-events="none"/>';
+  var lp = P(31, 108.5, 0);
+  s += '<text x="' + f1(lp[0]) + '" y="' + f1(lp[1]) + '" fill="rgba(200,220,235,.3)" font-size="12" font-weight="700" letter-spacing="3" transform="rotate(30 ' + f1(lp[0]) + ' ' + f1(lp[1]) + ')" pointer-events="none">WAREHOUSE A</text>';
+  return s;
+}
+function drawPile(u) {
+  var g = u.g, prod = u.product ? PRODUCTS[u.product] : null, fill = u.t / u.cap, s = '';
+  s += box(g.x0 - 1.5, g.y0 - 1.5, g.x1 + 1.5, g.y0, 0, 3.2, '#34434f', 'pointer-events="none"');
+  s += poly([[g.x0, g.y0, .08], [g.x1, g.y0, .08], [g.x1, g.y1, .08], [g.x0, g.y1, .08]], 'rgba(255,255,255,.015)');
+  if (prod && fill > 0) { var h = 1.2 + 12 * Math.pow(fill, .65); s += heap(g.x0 + .4, g.y0 + .2, g.x1 - .4, g.y1 - .4, h, [h * 1.3, h * .5, h * 1.3, h * 1.3], prod.color); }
+  if (u.status === 'maint') s += poly([[g.x0, g.y0, .1], [g.x1, g.y0, .1], [g.x1, g.y1, .1], [g.x0, g.y1, .1]], 'url(#hatch)', 'opacity=".7"');
+  return '<g class="u" data-unit="' + u.id + '">' + s + '</g>';
+}
+function drawOffice() {
+  var s = box(36, 113, 64, 133, 0, 8.5, '#273645', 'pointer-events="none"');
+  for (var i = 0; i < 6; i++) { var x0 = 38.5 + i * 4.2; s += poly([[x0, 133.05, 2.2], [x0 + 2.6, 133.05, 2.2], [x0 + 2.6, 133.05, 3.6], [x0, 133.05, 3.6]], '#f4d98a', 'opacity=".55" pointer-events="none"') + poly([[x0, 133.05, 5.2], [x0 + 2.6, 133.05, 5.2], [x0 + 2.6, 133.05, 6.6], [x0, 133.05, 6.6]], '#9fd3f0', 'opacity=".3" pointer-events="none"'); }
+  s += box(36, 113, 64, 133, 8.5, 9.1, '#1b8f80', 'pointer-events="none"');
+  for (var j = 0; j < 5; j++) s += poly([[68 + j * 5, 116, .05], [68.3 + j * 5, 116, .05], [68.3 + j * 5, 126, .05], [68 + j * 5, 126, .05]], 'rgba(255,255,255,.18)');
+  return s;
+}
+function drawGate() {
+  var s = '<g class="u" data-unit="GATE">' + poly([[173, 150, .07], [191, 150, .07], [191, 161, .07], [173, 161, .07]], 'rgba(0,0,0,.01)');
+  s += box(194, 163, 200, 169, 0, 4.2, '#33424f') + box(193.3, 162.3, 200.7, 169.7, 4.2, 4.9, '#1b9c8c');
+  s += line([193.3, 162, 1.6], [193.3, 150.5, 1.6], 'stroke="#e9eef2" stroke-width="2.4"') + line([193.3, 162, 1.6], [193.3, 150.5, 1.6], 'stroke="#e0464f" stroke-width="2.4" stroke-dasharray="5 5"');
+  var c = P(196, 172, 0);
+  s += '<text x="' + f1(c[0]) + '" y="' + f1(c[1] + 12) + '" fill="rgba(200,220,235,.4)" font-size="11" font-weight="700" letter-spacing="2" text-anchor="middle">TRUCK GATE</text></g>';
+  return s;
+}
+function renderUnits() {
+  var m = proj(), items = [];
+  Object.keys(S.units).forEach(function (k) {
+    var u = S.units[k];
+    if (u.kind === 'silo') items.push({ d: u.g.cx + u.g.cy, h: drawSilo.bind(null, u, m) });
+    if (u.kind === 'pile') items.push({ d: (u.g.x0 + u.g.x1) / 2 + (u.g.y0 + u.g.y1) / 2, h: drawPile.bind(null, u) });
+  });
+  items.push({ d: 162, h: drawHall });
+  items.push({ d: 214, h: drawIncomingHall });
+  items.push({ d: 173, h: drawOffice });
+  items.push({ d: 350, h: drawGate });
+  [[72, 141], [79, 142], [86, 141], [100, 140], [110, 141], [120, 140], [184, 139], [204, 142], [205, 128], [131, 4], [203, 10], [203, 30], [-3 + 25, -15]]
+    .forEach(function (t) { items.push({ d: t[0] + t[1], h: tree.bind(null, t[0], t[1], 1) }); });
+  [[124, 56], [124, 110], [188, 24], [188, 90], [12, 10], [12, 140]].forEach(function (t) { items.push({ d: t[0] + t[1], h: mast.bind(null, t[0], t[1]) }); });
+  items.sort(function (a, b) { return a.d - b.d; });
+  L.units.innerHTML = lt(items.map(function (i) { return i.h(); }).join(''));
+}
+
+
+/* ---- incoming hall: building on the terminal, bunkers inside ---- */
+function bunkerIds() { return Object.keys(S.units).filter(function (k) { return S.units[k].kind === 'bunker'; }); }
+function hallStats() { var t = 0, c = 0, used = 0; bunkerIds().forEach(function (k) { var u = S.units[k]; t += u.t; c += u.cap; if (u.t > 0) used++; }); return { t: t, c: c, used: used, n: bunkerIds().length }; }
+function drawIncomingHall() {
+  var H = HALL, ym = (H.y0 + H.y1) / 2, w = tc('#2a3946'), s = '', r = '', x;
+  s += poly([[H.x0 + 2, H.y0 + 2, 0], [H.x1 + 3, H.y0 + 2, 0], [H.x1 + 3, H.y1 + 3, 0], [H.x0 + 2, H.y1 + 3, 0]], 'rgba(0,0,0,.35)');
+  // a miniature of the interior, revealed when the roof lifts
+  var mx = function (x) { return H.x0 + .6 + x * (H.x1 - H.x0 - 1.2) / HW; }, my = function (y) { return H.y0 + .6 + y * (H.y1 - H.y0 - 1.2) / HD; };
+  s += poly([[H.x0, H.y0, .04], [H.x1, H.y0, .04], [H.x1, H.y1, .04], [H.x0, H.y1, .04]], '#1f2a35');
+  bunkerIds().map(function (id) { return S.units[id]; }).sort(function (a, b) { return (a.g.x0 + a.g.y0) - (b.g.x0 + b.g.y0); }).forEach(function (u) {
+    var g = u.g, pr = u.product ? PRODUCTS[u.product] : null, fl = u.t / u.cap;
+    if (g.x0 < .01) s += box(mx(g.x0), my(g.y0), mx(g.x0) + .3, my(g.y1), 0, 2.6, WC);
+    if (pr && fl > 0) { var hh = .6 + 4.5 * Math.pow(fl, .7); s += heap(mx(g.x0) + .3, my(g.y0) + .3, mx(g.x1) - .3, my(g.y1) - .3, hh, [hh * .3, hh * .3, hh * .3, hh * .3], pr.color); }
+    s += box(mx(g.x1) - .3, my(g.y0), mx(g.x1), my(g.y1), 0, 2.6, WC);
+  });
+  s += poly([[H.x1, H.y0, 0], [H.x1, H.y1, 0], [H.x1, H.y1, H.h], [H.x1, ym, H.ridge], [H.x1, H.y0, H.h]], shade(w, .9));
+  s += poly([[H.x0, H.y1, 0], [H.x1, H.y1, 0], [H.x1, H.y1, H.h], [H.x0, H.y1, H.h]], shade(w, .7));
+  for (x = H.x0 + 3; x < H.x1; x += 3) s += line([x, H.y1 + .02, 0], [x, H.y1 + .02, H.h], 'stroke="rgba(255,255,255,.045)"');
+  for (var y = H.y0 + 3; y < H.y1; y += 3) s += line([H.x1 + .02, y, 0], [H.x1 + .02, y, y < ym ? H.h + (y - H.y0) / (ym - H.y0) * (H.ridge - H.h) : H.h + (H.y1 - y) / (H.y1 - ym) * (H.ridge - H.h)], 'stroke="rgba(255,255,255,.045)"');
+  s += poly([[H.x1 + .03, 47, 0], [H.x1 + .03, 63, 0], [H.x1 + .03, 63, 9], [H.x1 + .03, 47, 9]], '#0b1118');
+  s += poly([[H.x1 + .04, 47, 8.4], [H.x1 + .04, 63, 8.4], [H.x1 + .04, 63, 9], [H.x1 + .04, 47, 9]], '#f5a524', 'opacity=".8"');
+  var sp = P(H.x0 + 4, H.y1 + .05, 6.2);
+  s += '<text x="' + f1(sp[0]) + '" y="' + f1(sp[1]) + '" fill="rgba(255,255,255,.55)" font-size="12" font-weight="800" letter-spacing="3" transform="rotate(30 ' + f1(sp[0]) + ' ' + f1(sp[1]) + ')">INCOMING HALL</text>';
+  r += poly([[H.x0, H.y0, H.h], [H.x1, H.y0, H.h], [H.x1, ym, H.ridge], [H.x0, ym, H.ridge]], '#3f5060');
+  r += poly([[H.x0, ym, H.ridge], [H.x1, ym, H.ridge], [H.x1, H.y1, H.h], [H.x0, H.y1, H.h]], '#344453');
+  for (x = H.x0 + 3.5; x < H.x1; x += 3.5) r += '<path d="M' + pp([[x, H.y0, H.h], [x, ym, H.ridge], [x, H.y1, H.h]]).replace(/ /g, 'L') + '" stroke="rgba(255,255,255,.06)" fill="none"/>';
+  [H.x0 + 6, H.x0 + 18, H.x0 + 30].forEach(function (x0) { r += poly([[x0, ym + 3, H.ridge - .6], [x0 + 7, ym + 3, H.ridge - .6], [x0 + 7, ym + 17, H.ridge - 2.8], [x0, ym + 17, H.ridge - 2.8]], '#9fd3f0', 'opacity=".28"'); });
+  r += '<polygon class="roofcue" points="' + pp([[H.x0, H.y0, H.h], [H.x1, H.y0, H.h], [H.x1, ym, H.ridge], [H.x1, H.y1, H.h], [H.x0, H.y1, H.h], [H.x0, ym, H.ridge]]) + '"/>';
+  return '<g class="u" data-unit="HALL">' + s + '<g id="hallRoof">' + r + '</g></g>';
+}
+var WC = '#5a6672', PN = 'pointer-events="none"';
+function drawBunker(u) {
+  var g = u.g, prod = u.product ? PRODUCTS[u.product] : null, fill = u.t / u.cap, s = '';
+  s += poly([[g.x0, g.y0, .05], [g.x1, g.y0, .05], [g.x1, g.y1, .05], [g.x0, g.y1, .05]], '#1f2a35');
+  if (g.row === 0) s += box(g.x0, -1, g.x1, 0, 0, 7, WC, PN);
+  if (g.x0 < .01) s += box(g.x0, g.y0, g.x0 + .8, g.y1, 0, 7, WC, PN);
+  if (prod && fill > 0) {
+    var h = 1 + 8.5 * Math.pow(fill, .7);
+    s += g.row === 0 ? heap(g.x0 + .9, g.y0 + .1, g.x1 - .6, g.y1, h, [h * .35, h * .12, h * .35, h * 1.3], prod.color)
+      : heap(g.x0 + .9, g.y0, g.x1 - .6, g.y1 - .7, h, [h * .35, h * 1.3, h * .35, h * .12], prod.color);
+  }
+  if (u.status === 'maint') s += poly([[g.x0, g.y0, .12], [g.x1, g.y0, .12], [g.x1, g.y1, .12], [g.x0, g.y1, .12]], 'url(#hatch)', 'opacity=".7"');
+  s += box(g.x1 - .5, g.y0, g.x1 + .3, g.y1, 0, 7, WC, PN);
+  if (g.row === 1) s += box(g.x0, g.y1 - .7, g.x1 + .3, g.y1, 0, 2.2, WC, PN);
+  var c = P((g.x0 + g.x1) / 2 - 2, g.row ? 44.8 : 25.2, 0);
+  s += '<text x="' + f1(c[0]) + '" y="' + f1(c[1]) + '" fill="rgba(245,215,120,.6)" font-size="13" font-weight="800" transform="rotate(30 ' + f1(c[0]) + ' ' + f1(c[1]) + ')" ' + PN + '>' + u.id + '</text>';
+  return '<g class="u" data-unit="' + u.id + '">' + s + '</g>';
+}
+function renderHallStatic() {
+  var s = box(-4, -4, HW + 4, HD + 3, -2.5, 0, '#19232d'), x;
+  for (x = 0; x <= HW; x += 10) s += line([x, -1, .03], [x, HD + 3, .03], 'stroke="rgba(150,185,215,.04)"');
+  s += line([0, 26.6, .05], [HW, 26.6, .05], 'stroke="#d9b13b" stroke-width="2" opacity=".55"') + line([0, 43.4, .05], [HW, 43.4, .05], 'stroke="#d9b13b" stroke-width="2" opacity=".55"');
+  s += line([3, 35, .05], [HW - 3, 35, .05], 'stroke="rgba(255,255,255,.13)" stroke-width="1.6" stroke-dasharray="14 10"');
+  s += box(-4, -4, HW + 4, -1, 0, 15, '#2b3946') + box(-4, -1, -1, HD + 3, 0, 15, '#2b3946');
+  for (x = 4; x < HW; x += 12) s += poly([[x, -.98, 11], [x + 8, -.98, 11], [x + 8, -.98, 13.4], [x, -.98, 13.4]], '#9fd3f0', 'opacity=".2"');
+  var sp = P(8, -.95, 8.6);
+  s += '<text x="' + f1(sp[0]) + '" y="' + f1(sp[1]) + '" fill="rgba(255,255,255,.13)" font-size="22" font-weight="800" letter-spacing="10" transform="rotate(30 ' + f1(sp[0]) + ' ' + f1(sp[1]) + ')">INCOMING HALL</text>';
+  for (var y = 6; y < HD; y += 14) s += line([-.98, y, 11], [-.98, y + 9, 11], 'stroke="#9fd3f0" stroke-width="5" opacity=".14"');
+  L.hstatic.innerHTML = lt(s);
+}
+function drawDoor() {
+  var s = '<g class="u" data-unit="DOOR">' + poly([[115, 27.5, .06], [121, 27.5, .06], [121, 42.5, .06], [115, 42.5, .06]], 'rgba(245,165,36,.22)');
+  s += poly([[125, 32.4, .02], [143, 32.4, .02], [143, 38.6, .02], [125, 38.6, .02]], 'rgba(0,0,0,.35)');
+  s += box(128.4, 32.6, 142, 37.4, .9, 4.3, '#5d6d7e') + box(124.2, 32.9, 127.8, 37.1, .6, 3.9, '#2f7fd1');
+  s += poly([[127.81, 33.4, 2.6], [127.81, 36.6, 2.6], [127.81, 36.6, 3.6], [127.81, 33.4, 3.6]], '#9fd3f0', 'opacity=".5"');
+  var c = P(118, 35, 0);
+  s += '<text x="' + f1(c[0]) + '" y="' + f1(c[1] + 4) + '" fill="rgba(245,215,120,.75)" font-size="11" font-weight="800" letter-spacing="2" text-anchor="middle" transform="rotate(-30 ' + f1(c[0]) + ' ' + f1(c[1] + 4) + ')">INTAKE</text>';
+  return s + '</g>';
+}
+function renderHall() {
+  var b = '', f = '';
+  bunkerIds().forEach(function (id) { var u = S.units[id]; if (u.g.row === 0) b += drawBunker(u); else f += drawBunker(u); });
+  b += '<g opacity=".32" ' + PN + '>' + box(121, -4, 124, 27.5, 0, 15, '#3a4a59') + box(121, 27.5, 124, 42.5, 9.5, 15, '#3a4a59') + '</g>';
+  b += drawDoor();
+  f += '<g opacity=".32" ' + PN + '>' + box(121, 42.5, 124, HD + 3, 0, 15, '#3a4a59') + '</g>';
+  f += box(-4, HD + 1.6, 121, HD + 3, 0, 1.1, '#2b3946', PN);
+  var tr = '';
+  for (var x = 0; x <= HW; x += 15) tr += 'M' + pp([[x, -1, 15], [x, 35, 21], [x, HD + 3, 15]]).replace(/ /g, 'L');
+  var r0 = P(-1, 35, 21), r1 = P(HW + 3, 35, 21);
+  f += '<path d="' + tr + 'M' + f1(r0[0]) + ',' + f1(r0[1]) + 'L' + f1(r1[0]) + ',' + f1(r1[1]) + '" stroke="rgba(170,200,225,.16)" stroke-width="1.2" fill="none" ' + PN + '/>';
+  [16, 46, 76, 101].forEach(function (x) { f += poly([[x, 18, 20], [x + 8, 18, 20], [x + 14, 52, 0], [x + 6, 52, 0]], 'url(#gBeam)', PN); });
+  L.hB.innerHTML = lt(b); L.hF.innerHTML = lt(f);
+}
+var loader = { x: 30, tx: 30, wait: 0 };
+function drawLoader(dt) {
+  if (SCENE !== 'hall') return;
+  if (Math.abs(loader.tx - loader.x) < .3) { loader.wait -= dt; if (loader.wait <= 0) { loader.tx = 8 + Math.random() * 100; loader.wait = 1500 + Math.random() * 2500; } }
+  else loader.x += Math.sign(loader.tx - loader.x) * Math.min(Math.abs(loader.tx - loader.x), dt * .014);
+  var x = loader.x, y = 35, d = loader.tx >= loader.x ? 1 : -1, s = '';
+  s += poly([[x - 4, y - 2.2, .03], [x + 4, y - 2.2, .03], [x + 4, y + 2.4, .03], [x - 4, y + 2.4, .03]], 'rgba(0,0,0,.35)');
+  if (d < 0) s += box(x - 5.4, y - 2, x - 3.6, y + 2, .2, 1.8, '#7d8a96');
+  s += box(x - 3.2, y - 1.6, x + 3.2, y + 1.6, .7, 2.6, '#e0a52c');
+  s += box(x - d * 2.6 - 1.1, y - 1.3, x - d * 2.6 + 1.1, y + 1.3, 2.6, 5, '#e0a52c');
+  s += poly([[x - d * 2.6 + 1.12, y - 1, 3.2], [x - d * 2.6 + 1.12, y + 1, 3.2], [x - d * 2.6 + 1.12, y + 1, 4.6], [x - d * 2.6 + 1.12, y - 1, 4.6]], '#9fd3f0', 'opacity=".55"');
+  if (d > 0) s += box(x + 3.6, y - 2, x + 5.4, y + 2, .2, 1.8, '#7d8a96');
+  L.hveh.innerHTML = s;
+}
+function hallPanel() {
+  var st = hallStats(), day = new Date(); day.setHours(0, 0, 0, 0);
+  var rc = S.ledger.filter(function (e) { return e.at >= day && e.fromId === 'DOOR'; });
+  side.innerHTML = '<div class="ph"><button class="back" data-a="leave" aria-label="Back to terminal">&larr;</button><div><div class="eyebrow">Incoming hall</div><h2>' + st.n + ' bunkers</h2></div><span class="stt">Open</span></div>' +
+    '<div class="card"><div class="gauge">' + ring(pct(st.t, st.c), 'var(--accent)') + '<div><div class="big num">' + fmt(st.t) + ' t</div><div class="sm2">of ' + fmt(st.c) + ' t capacity</div><div class="sm2">' + st.used + ' of ' + st.n + ' bunkers in use · ' + rc.length + ' intakes today</div></div></div></div>' +
+    '<div class="card"><h4>Bunkers <span>click to inspect</span></h4><ul class="hlist">' + bunkerIds().map(function (id) {
+      var u = S.units[id], pr = u.product ? PRODUCTS[u.product] : null;
+      return '<li data-hold="' + id + '"><b>' + id + '</b><span>' + (u.status === 'maint' ? '<span style="color:var(--amber)">maintenance</span>' : pr ? '<span class="pc"><i style="background:' + pr.color + '"></i>' + pr.name + '</span>' : '<span style="color:var(--dim)">empty</span>') + '</span><span class="num">' + fmt(u.t) + ' t</span>' + bar(pct(u.t, u.cap), pr ? pr.color : '#3b4b5a') + '</li>';
+    }).join('') + '</ul></div>' +
+    '<p class="note-in">Drag from the intake door onto a bunker to register a truck receipt, or from bunker to bunker to plan a transfer.</p>';
+}
+
+/* ---- scenes: terminal <-> inside the incoming hall ---- */
+var SCENE = 'terrain', sceneBusy = null;
+function inHallScene(n) { return n && (n.kind === 'bunker' || n.id === 'DOOR'); }
+function inScene(n) { return SCENE === 'hall' ? inHallScene(n) : !inHallScene(n); }
+function fitVB(pts, pad) {
+  var a = pts.map(function (p) { return P(p[0], p[1], p[2]); }), xs = a.map(function (q) { return q[0]; }), ys = a.map(function (q) { return q[1]; });
+  var x0 = Math.min.apply(null, xs) - pad, x1 = Math.max.apply(null, xs) + pad, y0 = Math.min.apply(null, ys) - pad, y1 = Math.max.apply(null, ys) + pad, w = x1 - x0, h = y1 - y0, ar = VB0T.w / VB0T.h;
+  if (w / h < ar) { var nw = h * ar; x0 -= (nw - w) / 2; w = nw; } else { var nh = w / ar; y0 -= (nh - h) / 2; h = nh; }
+  return { x: x0, y: y0, w: w, h: h };
+}
+var VB0H = fitVB([[-4, -4, 15], [HW + 4, -4, 15], [143, 35, 0], [HW + 4, HD + 3, -2.5], [-4, HD + 3, -2.5], [-1, 35, 21], [10, 12, 14]], 40);
+function vb0() { return SCENE === 'hall' ? VB0H : VB0T; }
+function setScene(sc) {
+  SCENE = sc;
+  $('#Gterrain').style.display = sc === 'terrain' ? '' : 'none';
+  $('#Ghall').style.display = sc === 'hall' ? '' : 'none';
+  $('#hallBack').hidden = $('#crumb').hidden = sc !== 'hall';
+  stage.classList.toggle('in-hall', sc === 'hall');
+  HL.hover = null; hideTip();
+  if (S.pick) HL.targets = targetsFor(S.pick);
+  renderLabels(); renderHL(); renderSide();
+}
+function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+function tweenP(to, dur) { tweenVB(to, dur); return wait(dur + 30); }
+function hallZoom() { var a = P(HALL.x0, HALL.y1, 0), b = P(HALL.x1, HALL.y0, HALL.ridge), c = P(HALL.x1, HALL.y1, 0), d = P(HALL.x0, HALL.y0, HALL.ridge); var x0 = Math.min(a[0], d[0]), x1 = Math.max(b[0], c[0]), y0 = Math.min(b[1], d[1]), y1 = Math.max(a[1], c[1]); var w = (x1 - x0) * 1.5, h = w * VB0T.h / VB0T.w; return { x: (x0 + x1) / 2 - w / 2, y: (y0 + y1) / 2 - h / 2, w: w, h: h }; }
+function enterHall() {
+  if (SCENE === 'hall' && !sceneBusy) return Promise.resolve();
+  if (sceneBusy) return sceneBusy;
+  if (S.sel) { S.sel = null; }
+  var gt = $('#Gterrain'), gh = $('#Ghall');
+  stage.classList.add('scening'); HL.hover = null; hideTip();
+  sceneBusy = Promise.resolve().then(function () {
+    var roof = $('#hallRoof');
+    setTimeout(function () { if (roof) roof.classList.add('lift'); }, 300);
+    return tweenP(hallZoom(), 1100);
+  }).then(function () { gt.style.opacity = 0; return wait(380); })
+    .then(function () {
+      renderHall(); gh.style.opacity = 0; setScene('hall');
+      var v = vb0(); setVB({ x: v.x + v.w * .22, y: v.y + v.h * .22, w: v.w * .56, h: v.h * .56 });
+      void gh.getBoundingClientRect(); gh.style.opacity = 1;
+      return tweenP(v, 1100);
+    }).then(function () { gt.style.opacity = 1; sceneBusy = null; stage.classList.remove('scening'); });
+  return sceneBusy;
+}
+function leaveHall() {
+  if (SCENE === 'terrain' && !sceneBusy) return Promise.resolve();
+  if (sceneBusy) return sceneBusy.then(leaveHall);
+  var gt = $('#Gterrain'), gh = $('#Ghall');
+  if (S.sel && inHallScene(node(S.sel))) S.sel = null;
+  stage.classList.add('scening'); hideTip();
+  sceneBusy = Promise.resolve().then(function () {
+    var v = vb0(); gh.style.opacity = 0;
+    return tweenP({ x: v.x + v.w * .2, y: v.y + v.h * .2, w: v.w * .6, h: v.h * .6 }, 500);
+  }).then(function () {
+    gt.style.opacity = 0; setScene('terrain'); renderUnits();
+    var roof = $('#hallRoof'); if (roof) { roof.style.transition = 'none'; roof.classList.add('lift'); void roof.getBoundingClientRect(); roof.style.transition = ''; }
+    setVB(hallZoom()); void gt.getBoundingClientRect(); gt.style.opacity = 1;
+    setTimeout(function () { var r2 = $('#hallRoof'); if (r2) r2.classList.remove('lift'); }, 250);
+    return wait(900);
+  }).then(function () { gh.style.opacity = 1; return tweenP(vb0(), 1000); })
+    .then(function () { sceneBusy = null; stage.classList.remove('scening'); });
+  return sceneBusy;
+}
+function snapScene() { SCENE = 'terrain'; sceneBusy = null; stage.classList.remove('scening'); $('#Gterrain').style.opacity = 1; $('#Ghall').style.opacity = 1; setScene('terrain'); }
+$('#hallBack').addEventListener('click', function () { leaveHall(); });
+
+/* ---- vessel ---- */
+function holdGeo(i) { return { x0: -21, x1: -9, y0: 38 + i * 16, y1: 51 + i * 16 }; }
+function renderShip() {
+  var v = S.vessel;
+  if (!v) { L.ship.innerHTML = ''; return; }
+  var s = '', hull = '#1f3b57';
+  s += poly([[-26, 30, -1], [-15, 20, -1], [-4, 30, -1], [-4, 144, -1], [-26, 144, -1]], 'rgba(0,0,0,.32)');
+  s += poly([[-15, 24, 0], [-6, 32, 0], [-6, 32, 6.5], [-15, 24, 6.5]], shade(hull, .95));
+  s += poly([[-6, 32, 0], [-6, 140, 0], [-6, 140, 6.5], [-6, 32, 6.5]], shade(hull, .8));
+  s += poly([[-6, 32, 0], [-6, 140, 0], [-6, 140, 1.4], [-6, 32, 1.4]], '#8a3434');
+  s += poly([[-24, 140, 0], [-6, 140, 0], [-6, 140, 6.5], [-24, 140, 6.5]], shade(hull, .62));
+  s += poly([[-24, 32, 6.5], [-15, 24, 6.5], [-6, 32, 6.5], [-6, 140, 6.5], [-24, 140, 6.5]], '#3a4855');
+  s += poly([[-23, 33, 6.55], [-15, 25.8, 6.55], [-7, 33, 6.55], [-7, 139, 6.55], [-23, 139, 6.55]], 'none', 'stroke="rgba(255,255,255,.08)"');
+  v.holds.forEach(function (h, i) {
+    var g = h.g, prod = h.product ? PRODUCTS[h.product] : null, fill = h.t / h.cap;
+    var hs = box(g.x0 - .8, g.y0 - .8, g.x1 + .8, g.y1 + .8, 6.5, 7.6, '#566676');
+    hs += poly([[g.x0, g.y0, 7.62], [g.x1, g.y0, 7.62], [g.x1, g.y1, 7.62], [g.x0, g.y1, 7.62]], '#0b1219');
+    if (prod && fill > 0) { var hh = .5 + 3.2 * fill; hs += heap(g.x0 + .3, g.y0 + .3, g.x1 - .3, g.y1 - .3, hh, [hh * .9, hh * .9, hh * .9, hh * .9], prod.color, 6.1); }
+    s += '<g class="u" data-unit="' + h.id + '">' + hs + '</g>';
+  });
+  s += '<g class="u" data-unit="VESSEL">' + box(-23, 121, -7, 138, 6.5, 19, '#dfe6ec');
+  s += poly([[-7.02, 122.5, 16.2], [-7.02, 136.5, 16.2], [-7.02, 136.5, 17.6], [-7.02, 122.5, 17.6]], '#132331');
+  s += box(-26, 123, -4, 126, 18, 19, '#c9d3dc') + box(-18, 131, -13, 135, 19, 25, getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#2dd4bf');
+  s += line([-15, 30, 6.5], [-15, 30, 16], 'stroke="#c9d3dc" stroke-width="1.6"') + '</g>';
+  if (v.phase === 'berthed') {
+    [[-6, 36, 6.5, 2.2, 26], [-6, 50, 6.5, 2.2, 41], [-6, 128, 6.5, 2.2, 131], [-6, 138, 6.5, 2.2, 146]].forEach(function (r) { s += line([r[0], r[1], r[2]], [r[3], r[4], 1.4], 'stroke="#d9cfb7" stroke-width="1" opacity=".7"'); });
+  }
+  var nm = P(-6, 86, 3.3);
+  s += '<text x="' + f1(nm[0]) + '" y="' + f1(nm[1]) + '" fill="rgba(255,255,255,.75)" font-size="10" font-weight="700" letter-spacing="2" text-anchor="middle" transform="rotate(-30 ' + f1(nm[0]) + ' ' + f1(nm[1]) + ')">' + esc(v.name.toUpperCase()) + '</text>';
+  L.ship.innerHTML = s;
+}
+var SHIP = { ox: 0, oy: 0 };
+function shipOffset(dy) { var a = P(0, dy, 0), b = P(0, 0, 0); return [a[0] - b[0], a[1] - b[1]]; }
+function setShipDy(dy, bob) { var o = shipOffset(dy); SHIP.ox = o[0]; SHIP.oy = o[1] + (bob || 0); L.ship.setAttribute('transform', 'translate(' + f1(SHIP.ox) + ',' + f1(SHIP.oy) + ')'); }
+
+/* ---- crane & trucks (animated each frame) ---- */
+var crane = { a: 180, target: 180, busy: 0 };
+function drawCrane(t) {
+  if (crane.busy > 0) crane.target = 180 + Math.sin(t / 900) * 28; else crane.target = 184 + Math.sin(t / 5000) * 5;
+  crane.a += (crane.target - crane.a) * .05;
+  var bx = 6, by = 84, th = crane.a * Math.PI / 180, tip = [bx + Math.cos(th) * 25, by + Math.sin(th) * 25, 23];
+  var s = box(bx - 3, by - 3, bx + 3, by + 3, .6, 2.6, '#c99a2e');
+  s += line([bx, by, 2.6], [bx, by, 15], 'stroke="#e1b13c" stroke-width="5"');
+  var back = [bx - Math.cos(th) * 7, by - Math.sin(th) * 7, 17];
+  s += line(back, tip, 'stroke="#e9bd4a" stroke-width="3" stroke-linecap="round"');
+  s += box(bx - 2, by - 2, bx + 2, by + 2, 13.5, 17, '#e1b13c');
+  s += line([bx, by, 21], tip, 'stroke="#c9a239" stroke-width="1"') + line([bx, by, 17], [bx, by, 21], 'stroke="#c9a239" stroke-width="1.6"');
+  var hz = 10 + Math.sin(t / 700) * (crane.busy ? 4 : .6);
+  s += line(tip, [tip[0], tip[1], hz], 'stroke="#9aa7b3" stroke-width=".9"');
+  s += box(tip[0] - .9, tip[1] - .9, tip[0] + .9, tip[1] + .9, hz - 1.6, hz, '#6d7c8a');
+  L.crane.innerHTML = s;
+}
+var trucks = [{ p: 0, c: '#2f7fd1', sp: 1 }, { p: .37, c: '#d8d2c4', sp: .9 }, { p: .7, c: '#d0553f', sp: 1.1 }];
+function truckAt(p) {
+  // west on lane y=153 (0..0.46), turn (0.46..0.5), east on lane y=158.5 (0.5..0.96), at the gate (0.96..1)
+  var x, y, w;
+  if (p < .46) { x = 198 - (p / .46) * 168; y = 152.6; w = true; }
+  else if (p < .5) { x = 30; y = 152.6 + (p - .46) / .04 * 5.8; w = false; }
+  else if (p < .96) { x = 30 + (p - .5) / .46 * 168; y = 158.4; w = false; }
+  else { x = 198; y = 158.4 - (p - .96) / .04 * 5.8; w = true; }
+  return { x: x, y: y, w: w };
+}
+function drawTrucks(dt) {
+  var s = '';
+  trucks.forEach(function (tk) {
+    tk.p = (tk.p + dt * tk.sp / 52000) % 1;
+    var q = truckAt(tk.p), x = q.x, y = q.y;
+    s += poly([[x - 4.4, y - 1.5, .05], [x + 4.4, y - 1.5, .05], [x + 4.4, y + 1.7, .05], [x - 4.4, y + 1.7, .05]], 'rgba(0,0,0,.35)');
+    if (q.w) { s += box(x - 4, y - 1.25, x - 1.6, y + 1.25, .5, 2.9, tk.c) + box(x - 1.1, y - 1.3, x + 4.2, y + 1.3, .6, 3.1, '#59697a'); }
+    else { s += box(x - 4.2, y - 1.3, x + 1.1, y + 1.3, .6, 3.1, '#59697a') + box(x + 1.6, y - 1.25, x + 4, y + 1.25, .5, 2.9, tk.c); }
+  });
+  L.trucks.innerHTML = s;
+}
+
+/* ---- labels & highlights ---- */
+function anchor(id) {
+  if (id === 'HALL') return P(159, 55, 22);
+  var n = node(id); if (!n) return P(100, 100, 0);
+  if (!inScene(n)) return SCENE === 'hall' ? P(122, 35, 6) : P(159, 55, 19);
+  var g = n.g, f = n.t / n.cap;
+  if (n.kind === 'silo') return P(g.cx, g.cy, g.H + 4.6);
+  if (n.kind === 'bay') return P((g.x0 + g.x1) / 2, 84, 14);
+  if (n.kind === 'pile') return P((g.x0 + g.x1) / 2, (g.y0 + g.y1) / 2, 4 + 12 * Math.pow(f || 0, .65));
+  if (n.kind === 'hold') { var q = P((g.x0 + g.x1) / 2, (g.y0 + g.y1) / 2, 11); return [q[0] + SHIP.ox, q[1] + SHIP.oy]; }
+  if (n.kind === 'bunker') return P((g.x0 + g.x1) / 2, g.row ? 58 : 12, 11);
+  if (n.id === 'DOOR') return P(127, 35, 8);
+  if (n.kind === 'gate') return P(184, 156, 4);
+  return P(0, 0, 0);
+}
+function flowPt(id) {
+  var n = node(id); if (!n) return P(0, 0, 0);
+  if (!inScene(n)) return SCENE === 'hall' ? P(122, 35, 5) : P(159, 55, 17);
+  if (n.kind === 'bunker') return P((n.g.x0 + n.g.x1) / 2, n.g.row ? 58 : 12, 4);
+  if (n.id === 'DOOR') return P(124, 35, 3);
+  var g = n.g;
+  if (n.kind === 'silo') return P(g.cx, g.cy, g.H + 2);
+  if (n.kind === 'bay') return P((g.x0 + g.x1) / 2, 84, 6);
+  if (n.kind === 'pile') return P((g.x0 + g.x1) / 2, (g.y0 + g.y1) / 2, 6);
+  if (n.kind === 'hold') { var q = P((g.x0 + g.x1) / 2, (g.y0 + g.y1) / 2, 8); return [q[0] + SHIP.ox, q[1] + SHIP.oy]; }
+  return P(182, 155.5, 3);
+}
+function renderLabels() {
+  var m = proj(), s = '';
+  var ids = Object.keys(S.units).filter(function (k) { return inScene(S.units[k]); });
+  if (SCENE === 'terrain' && S.vessel && S.vessel.phase === 'berthed') ids = ids.concat(S.vessel.holds.map(function (h) { return h.id; }));
+  ids.forEach(function (id) {
+    var n = node(id), a = anchor(id), p0 = pct(n.t, n.cap), pm = m[id], p1 = pm ? pct(pm.t, n.cap) : p0;
+    var name = n.kind === 'hold' ? 'H' + n.id.slice(1) : n.id;
+    var txt = n.status === 'maint' ? 'blocked' : (p1 !== p0 && planned(id) ? p0 + '→' + p1 + '%' : (n.t > 0 ? p0 + '%' : 'empty'));
+    var pl = planned(id), x0 = pl ? 18 : 8, w = Math.round(x0 + 11 + (name.length + txt.length + 1) * 6.1 + 9);
+    var cls = 'lbl' + (S.sel === id ? ' sel' : '') + (n.status === 'maint' ? ' mt' : '');
+    var dot = pl ? '<circle class="dot" cx="' + (-w / 2 + 10) + '" cy="-1" r="3"/>' : '';
+    var col = n.product ? PRODUCTS[n.product].color : '#5d6d7e';
+    s += '<g class="' + cls + '" data-unit="' + id + '" transform="translate(' + f1(a[0]) + ',' + f1(a[1]) + ')"><rect x="' + (-w / 2) + '" y="-11" width="' + w + '" height="20" rx="10"/>' + dot +
+      '<rect x="' + (-w / 2 + x0) + '" y="-4" width="7" height="7" rx="1.5" style="fill:' + col + ';stroke:none"/>' +
+      '<text x="' + (-w / 2 + x0 + 11) + '" y="3.5" style="text-anchor:start"><tspan class="k">' + name + '</tspan> <tspan' + (pl ? ' class="w"' : '') + '>' + txt + '</tspan></text></g>';
+  });
+  function chip(id, txt, cls) { var a = anchor(id), w = Math.round(txt.length * 6.3 + 22); return '<g class="lbl ' + (cls || '') + '" data-unit="' + id + '" transform="translate(' + f1(a[0]) + ',' + f1(a[1]) + ')"><rect x="' + (-w / 2) + '" y="-11" width="' + w + '" height="20" rx="10" style="stroke:rgba(45,212,191,.7)"/><text y="3.5"><tspan class="k">' + txt + '</tspan></text></g>'; }
+  if (SCENE === 'terrain') { var hs = hallStats(); s += chip('HALL', 'Incoming hall · ' + pct(hs.t, hs.c) + '% · enter \u203a'); }
+  else s += chip('DOOR', 'Intake door');
+  L.labels.innerHTML = s;
+}
+function footprint(id, cls) {
+  if (id === 'HALL') { if (SCENE !== 'terrain') return ''; var H = HALL, ym = (H.y0 + H.y1) / 2; return poly([[H.x0, H.y0, H.h], [H.x1, H.y0, H.h], [H.x1, ym, H.ridge], [H.x1, H.y1, H.h], [H.x0, H.y1, H.h], [H.x0, ym, H.ridge]], 'none', 'class="fp ' + cls + '"'); }
+  var n = node(id); if (!n || !inScene(n)) return '';
+  var g = n.g, at = 'class="fp ' + cls + '"';
+  if (n.kind === 'silo') return ell(g.cx, g.cy, g.r + 1.8, .3, at) + ell(g.cx, g.cy, g.r + .5, g.H, at);
+  if (n.id === 'DOOR') return poly([[115, 27, .3], [143, 27, .3], [143, 43, .3], [115, 43, .3]], 'none', at);
+  if (n.kind === 'bay' || n.kind === 'pile' || n.kind === 'bunker') return poly([[g.x0 - .6, g.y0 - .6, .3], [g.x1 + .6, g.y0 - .6, .3], [g.x1 + .6, g.y1 + .6, .3], [g.x0 - .6, g.y1 + .6, .3]], 'none', at);
+  if (n.kind === 'hold') return '<g transform="translate(' + f1(SHIP.ox) + ',' + f1(SHIP.oy) + ')">' + poly([[g.x0 - 1, g.y0 - 1, 7.7], [g.x1 + 1, g.y0 - 1, 7.7], [g.x1 + 1, g.y1 + 1, 7.7], [g.x0 - 1, g.y1 + 1, 7.7]], 'none', at) + '</g>';
+  if (n.kind === 'gate') return poly([[172, 149.5, .3], [201, 149.5, .3], [201, 170, .3], [172, 170, .3]], 'none', at);
+  return '';
+}
+var HL = { hover: null, targets: null, ghost: null };
+function renderHL() {
+  var s = '';
+  if (HL.hover && HL.hover !== S.sel) s += footprint(HL.hover, 'hov');
+  if (S.sel && node(S.sel)) s += footprint(S.sel, 'sel');
+  if (S.pick) s += footprint(S.pick, 'src');
+  if (HL.targets) Object.keys(HL.targets).forEach(function (id) { s += footprint(id, HL.targets[id]); });
+  L.hl.innerHTML = s;
+}
+function renderMap() { renderUnits(); renderShip(); renderHall(); renderLabels(); renderHL(); }
+
+/* ============================== panels ============================== */
+var side = $('#side');
+function bar(p, col) { return '<div class="b"><i style="width:' + Math.min(100, p) + '%;background:' + col + '"></i></div>'; }
+function kpiCalc() {
+  var us = allNodes().filter(function (n) { return n.kind !== 'hold'; }), tot = 0, cap = 0, used = 0;
+  us.forEach(function (u) { tot += u.t; if (u.status === 'ok') { cap += u.cap; used += u.t; } });
+  var day = new Date(); day.setHours(0, 0, 0, 0);
+  var mv = S.ledger.filter(function (e) { return e.at >= day; }).length;
+  return { tot: tot, cap: cap, util: pct(used, cap), free: cap - used, mv: mv };
+}
+var kpiPrev = null;
+function renderKpis() {
+  var k = kpiCalc(), v = S.vessel, onb = v ? v.holds.reduce(function (a, h) { return a + h.t; }, 0) : 0;
+  var el = $('#kpis');
+  if (!el.children.length) {
+    el.innerHTML = ['tot', 'util', 'free', 'mv', 'ves'].map(function (id) { return '<div class="kpi" data-k="' + id + '"><div class="l"></div><div class="v"></div><div class="s"></div></div>'; }).join('');
+  }
+  function set(id, l, v2, s2, raw) {
+    var c = el.querySelector('[data-k="' + id + '"]');
+    c.querySelector('.l').textContent = l; c.querySelector('.v').innerHTML = v2; c.querySelector('.s').innerHTML = s2;
+    if (kpiPrev && raw != null && kpiPrev[id] !== raw) { c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash'); }
+  }
+  set('tot', 'Stock in storage', fmt(k.tot) + '<small>t</small>', Object.keys(S.units).length + ' locations · 5 products', k.tot);
+  set('util', 'Capacity used', k.util + '<small>%</small>', '<div class="bar"><i style="width:' + k.util + '%"></i></div>', k.util);
+  set('free', 'Free capacity', fmt(k.free) + '<small>t</small>', 'excl. blocked locations', k.free);
+  set('mv', 'Movements today', k.mv + '', S.drafts.length ? '<span style="color:var(--amber)">' + S.drafts.length + ' planned, not posted</span>' : 'all posted', k.mv);
+  set('ves', 'Berth 1', v ? esc(v.name) : 'Free', v ? (v.phase === 'berthed' ? (v.mode === 'load' ? 'Loading' : 'Discharging') + ' · ' + fmt(onb) + ' t on board' : v.phase === 'arriving' ? 'Arriving…' : 'Departing…') : 'No vessel alongside', v ? v.name + v.phase : 'free');
+  kpiPrev = { tot: k.tot, util: k.util, free: k.free, mv: k.mv, ves: v ? v.name + v.phase : 'free' };
+}
+function feedHtml(n) {
+  return '<ul class="feed">' + S.activity.slice(0, n || 7).map(function (a) {
+    var nm = a.user === CFG.userName ? 'You' : a.user;
+    var item = '<li' + (a.fresh ? ' class="new"' : '') + '><span class="av" style="background:' + (a.user === CFG.userName ? 'linear-gradient(135deg,#2dd4bf,#1c7f9e)' : avColor(a.user)) + '">' + initials(a.user) + '</span><span><b>' + esc(nm) + '</b> ' + esc(a.text) + '<small>' + hhmm(a.at) + '</small></span></li>';
+    a.fresh = false; return item;
+  }).join('') + '</ul>';
+}
+function renderSide() {
+  var id = S.sel, n = id ? node(id) : null;
+  if (id === 'VESSEL' || (n && n.kind === 'hold')) return vesselPanel(n && n.kind === 'hold' ? id : null);
+  if (id === 'GATE') return gatePanel();
+  if (n) return unitPanel(n);
+  if (SCENE === 'hall') return hallPanel();
+  overviewPanel();
+}
+function overviewPanel() {
+  var byP = {}, tot = 0;
+  Object.keys(S.units).forEach(function (k) { var u = S.units[k]; if (u.product) { byP[u.product] = (byP[u.product] || 0) + u.t; tot += u.t; } });
+  var max = Math.max.apply(null, Object.keys(byP).map(function (k) { return byP[k]; }).concat([1]));
+  var areas = ['silo', 'bay', 'pile', 'bunker'].map(function (kind) {
+    var t = 0, c = 0; Object.keys(S.units).forEach(function (k) { var u = S.units[k]; if (u.kind === kind) { t += u.t; c += u.cap; } });
+    return '<div class="pbar"><span>' + AREA[kind] + '</span><span class="t num">' + pct(t, c) + '% · ' + fmt(t) + ' t</span>' + bar(pct(t, c), 'linear-gradient(90deg,#14917f,#2dd4bf)') + '</div>';
+  }).join('');
+  side.innerHTML = '<div class="ph"><div><div class="eyebrow">Overview</div><h2>Terminal at a glance</h2></div></div>' +
+    '<div class="card"><h4>Stock by product <span>' + fmt(tot) + ' t</span></h4>' + Object.keys(PRODUCTS).filter(function (k) { return byP[k]; }).sort(function (a, b) { return byP[b] - byP[a]; }).map(function (k) {
+      return '<div class="pbar"><span class="pc"><i style="background:' + PRODUCTS[k].color + '"></i>' + PRODUCTS[k].name + '</span><span class="t num">' + fmt(byP[k]) + ' t</span>' + bar(byP[k] / max * 100, PRODUCTS[k].color) + '</div>';
+    }).join('') + '</div>' +
+    '<div class="card"><h4>Utilisation by area</h4>' + areas + '</div>' +
+    '<div class="card"><h4>Live activity <span>today</span></h4>' + feedHtml(7) + '</div>' +
+    '<button class="btn" data-a="enter" style="width:100%;margin-bottom:12px">Step inside the incoming hall &rsaquo;</button>' +
+    '<p class="note-in">Tip: click any silo, bay, pile or the vessel. Click the roof of the incoming hall to go inside. Drag from one location to another to plan a movement.</p>';
+}
+function ring(p, col) {
+  var r = 36, c = 2 * Math.PI * r, d = c * Math.min(1, p / 100);
+  return '<svg width="92" height="92" viewBox="0 0 92 92"><circle cx="46" cy="46" r="' + r + '" fill="none" stroke="#1f2c38" stroke-width="9"/><circle cx="46" cy="46" r="' + r + '" fill="none" stroke="' + col + '" stroke-width="9" stroke-linecap="round" stroke-dasharray="' + f1(d) + ' ' + f1(c) + '" transform="rotate(-90 46 46)" style="transition:stroke-dasharray .8s"/><text x="46" y="51" text-anchor="middle" fill="#e7eef5" font-size="17" font-weight="700">' + p + '%</text></svg>';
+}
+var ICON = {
+  move: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  truckIn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/></svg>',
+  wrench: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6.5a4 4 0 0 0 5 5L12 19l-3 1 1-3 7.5-7.5"/><path d="M14.5 6.5 17 4"/></svg>',
+  ship: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l2 3h14l2-3H3zM6 17V9h12v8M10 9V5h4v4"/></svg>'
+};
+function unitPanel(u) {
+  var m = proj(), pm = m[u.id], prod = u.product ? PRODUCTS[u.product] : null, p0 = pct(u.t, u.cap), mt = u.status === 'maint';
+  var hist = S.ledger.filter(function (e) { return e.fromId === u.id || e.toId === u.id; }).slice(-5).reverse();
+  var plan = S.drafts.filter(function (d) { return d.from === u.id || d.to === u.id; });
+  var berthed = S.vessel && S.vessel.phase === 'berthed';
+  side.innerHTML = '<div class="ph"><button class="back" data-a="back" aria-label="Back">&larr;</button><div><div class="eyebrow">' + u.area + '</div><h2>' + (u.kind === 'silo' ? 'Silo ' : u.kind === 'bay' ? 'Bay ' : u.kind === 'bunker' ? 'Bunker ' : 'Pile ') + u.id + '</h2></div><span class="stt' + (mt ? ' mt' : '') + '">' + (mt ? 'Maintenance' : 'In service') + '</span></div>' +
+    '<div class="card"><div class="gauge">' + ring(p0, prod ? prod.color : '#3b4b5a') + '<div><div class="big num">' + fmt(u.t) + ' t</div><div class="sm2">of ' + fmt(u.cap) + ' t capacity</div>' +
+    (plan.length && pm ? '<div class="sm2" style="color:var(--amber);margin-top:4px">After planned movements: <b>' + fmt(pm.t) + ' t</b></div>' : '') + '</div></div></div>' +
+    '<div class="card"><dl class="kv">' +
+    '<dt>Product</dt><dd>' + (prod ? '<span class="pc"><i style="background:' + prod.color + '"></i>' + prod.name + '</span>' : '<span style="color:var(--dim)">Empty</span>') + '</dd>' +
+    '<dt>Lot</dt><dd>' + (u.lot || '—') + '</dd><dt>Quality</dt><dd>' + (u.q || '—') + '</dd>' +
+    '<dt>Free capacity</dt><dd class="num">' + fmt(u.cap - u.t) + ' t</dd></dl></div>' +
+    '<div class="acts">' +
+    '<button class="btn pri full" data-a="pick"' + (mt || !canSource(u.id) ? ' disabled' : '') + '>' + ICON.move + 'Plan a transfer from ' + u.id + '</button>' +
+    '<button class="btn" data-a="rcpt"' + (mt ? ' disabled' : '') + '>' + ICON.truckIn + 'Truck receipt</button>' +
+    '<button class="btn" data-a="disp"' + (mt || !u.t ? ' disabled' : '') + '>' + ICON.truckIn + 'Truck dispatch</button>' +
+    (berthed && S.vessel.mode === 'load' ? '<button class="btn full" data-a="load"' + (mt || !canSource(u.id) ? ' disabled' : '') + '>' + ICON.ship + 'Load into ' + esc(S.vessel.name) + '</button>' : '') +
+    '<button class="btn warn full" data-a="maint">' + ICON.wrench + (mt ? 'Release from maintenance' : 'Block for maintenance') + '</button></div>' +
+    (plan.length ? '<div class="card"><h4>Planned <span>not posted yet</span></h4><ul class="mini">' + plan.map(function (d) { return '<li><span>' + mtype(d.from, d.to) + ' · ' + lbl(d.from) + ' → ' + lbl(d.to) + '</span><span class="num" style="color:var(--amber)">' + (d.to === u.id ? '+' : '−') + fmt(d.t) + ' t</span></li>'; }).join('') + '</ul></div>' : '') +
+    '<div class="card"><h4>Recent movements</h4>' + (hist.length ? '<ul class="mini">' + hist.map(function (e) { return '<li><span>' + hhmm(e.at) + ' · ' + e.type + '</span><span class="num">' + (e.toId === u.id ? '+' : '−') + fmt(e.t) + ' t</span></li>'; }).join('') + '</ul>' : '<div class="empty-s">No movements today</div>') + '</div>';
+}
+function vesselPanel(holdId) {
+  var v = S.vessel;
+  if (!v) {
+    side.innerHTML = '<div class="ph"><button class="back" data-a="back">&larr;</button><div><div class="eyebrow">Quay</div><h2>Berth 1 is free</h2></div></div>' +
+      '<div class="card"><p class="note-in" style="margin:0 0 12px">Announce a vessel to plan loading from storage, or discharge straight into silos, bays and piles.</p><button class="btn pri" data-a="arrive" style="width:100%">Announce vessel arrival</button></div>';
+    return;
+  }
+  var onb = v.holds.reduce(function (a, h) { return a + h.t; }, 0), cap = v.holds.reduce(function (a, h) { return a + h.cap; }, 0);
+  side.innerHTML = '<div class="ph"><button class="back" data-a="back">&larr;</button><div><div class="eyebrow">Vessel · Berth 1</div><h2>' + esc(v.name) + '</h2></div><span class="stt">' + (v.phase === 'berthed' ? 'Alongside' : v.phase === 'arriving' ? 'Arriving' : 'Departing') + '</span></div>' +
+    '<div class="card"><div class="gauge">' + ring(pct(onb, cap), 'var(--accent)') + '<div><div class="big num">' + fmt(onb) + ' t</div><div class="sm2">on board · ' + fmt(cap) + ' t capacity</div><div class="sm2">' + (v.mode === 'load' ? 'Loading' : 'Discharging') + ' · ' + v.holds.length + ' holds</div></div></div></div>' +
+    '<div class="card"><h4>Holds <span>drag between storage and a hold</span></h4><ul class="hlist">' + v.holds.map(function (h) {
+      var pr = h.product ? PRODUCTS[h.product] : null;
+      return '<li data-hold="' + h.id + '"' + (holdId === h.id ? ' class="on"' : '') + '><b>' + h.label + '</b><span>' + (pr ? '<span class="pc"><i style="background:' + pr.color + '"></i>' + pr.name + '</span>' : '<span style="color:var(--dim)">empty</span>') + '</span><span class="num">' + fmt(h.t) + ' t</span>' + bar(pct(h.t, h.cap), pr ? pr.color : '#3b4b5a') + '</li>';
+    }).join('') + '</ul></div>' +
+    '<div class="card"><dl class="kv"><dt>Alongside since</dt><dd>' + (v.since ? hhmm(v.since) : '—') + '</dd><dt>Operation</dt><dd>' + (v.mode === 'load' ? 'Export loading' : 'Import discharge') + '</dd><dt>Draft movements</dt><dd>' + S.drafts.filter(function (d) { return /^V/.test(d.from) || /^V/.test(d.to); }).length + '</dd></dl></div>' +
+    (v.phase === 'berthed' ? '<button class="btn warn" data-a="depart" style="width:100%">Vessel departs</button>' : '');
+}
+function gatePanel() {
+  var day = new Date(); day.setHours(0, 0, 0, 0);
+  var rc = S.ledger.filter(function (e) { return e.at >= day && e.type === 'Truck receipt'; }), ds = S.ledger.filter(function (e) { return e.at >= day && e.type === 'Truck dispatch'; });
+  var sum = function (a) { return a.reduce(function (s, e) { return s + e.t; }, 0); };
+  side.innerHTML = '<div class="ph"><button class="back" data-a="back">&larr;</button><div><div class="eyebrow">Landside</div><h2>Truck gate</h2></div><span class="stt">Open</span></div>' +
+    '<div class="card"><dl class="kv"><dt>Receipts today</dt><dd class="num">' + rc.length + ' · ' + fmt(sum(rc)) + ' t</dd><dt>Dispatches today</dt><dd class="num">' + ds.length + ' · ' + fmt(sum(ds)) + ' t</dd><dt>Weighbridge</dt><dd>Online</dd></dl></div>' +
+    '<p class="note-in">Drag from the gate onto a silo, bay or pile to register a truck receipt. Drag from storage onto the gate to dispatch by truck.</p>' +
+    '<div class="card"><h4>Live activity</h4>' + feedHtml(6) + '</div>';
+}
+side.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-a]'), h = e.target.closest('[data-hold]');
+  if (h) { select(h.getAttribute('data-hold')); return; }
+  if (!b || b.disabled) return;
+  var a = b.getAttribute('data-a'), id = S.sel;
+  if (a === 'back') select(null);
+  else if (a === 'pick') startPick(id);
+  else if (a === 'rcpt') openTransfer(S.units[id] && S.units[id].kind === 'bunker' ? 'DOOR' : 'GATE', id);
+  else if (a === 'disp') openTransfer(id, S.units[id] && S.units[id].kind === 'bunker' ? 'DOOR' : 'GATE');
+  else if (a === 'load') startPick(id, true);
+  else if (a === 'maint') toggleMaint(id);
+  else if (a === 'arrive') arrivalDialog();
+  else if (a === 'leave') leaveHall();
+  else if (a === 'enter') enterHall();
+  else if (a === 'depart') departDialog();
+});
+function toggleMaint(id) {
+  var u = S.units[id]; if (!u) return;
+  if (planned(id)) { toast('Remove the planned movements for ' + id + ' first', 'bad'); return; }
+  u.status = u.status === 'maint' ? 'ok' : 'maint';
+  logActivity(CFG.userName, (u.status === 'maint' ? 'blocked ' : 'released ') + id + (u.status === 'maint' ? ' for maintenance' : ' from maintenance'));
+  toast(u.status === 'maint' ? id + ' is blocked: it cannot be used in movements' : id + ' is back in service', u.status === 'maint' ? 'warn' : '');
+  refresh();
+}
+
+/* ---- drafts tray ---- */
+function renderTray() {
+  var t = $('#tray'), n = S.drafts.length, tot = S.drafts.reduce(function (a, d) { return a + d.t; }, 0);
+  t.innerHTML = '<div class="ttl">Planned movements<b class="num">' + (n ? n + ' · ' + fmt(tot) + ' t' : 'None') + '</b></div><div class="list">' + (n ? S.drafts.map(function (d, i) {
+    return '<div class="mv"><span class="pd" style="background:' + (PRODUCTS[d.product] ? PRODUCTS[d.product].color : '#888') + '"></span><span><b>' + esc(lbl(d.from).split(' · ')[0]) + ' → ' + esc(lbl(d.to).split(' · ')[0]) + '</b> · <span class="num">' + fmt(d.t) + ' t</span><div class="ty">' + mtype(d.from, d.to) + ' · ' + (PRODUCTS[d.product] ? PRODUCTS[d.product].name : '') + '</div></span><button data-rm="' + i + '" aria-label="Remove">&times;</button></div>';
+  }).join('') : '<span class="empty">Drag from one location to another to plan a movement. Nothing changes until you post.</span>') + '</div>' +
+    (n ? '<button class="btn" data-clr>Clear</button><button class="btn pri" data-post' + (S.posting ? ' disabled' : '') + '>Post ' + n + ' movement' + (n > 1 ? 's' : '') + '</button>' : '');
+}
+$('#tray').addEventListener('click', function (e) {
+  var rm = e.target.closest('[data-rm]');
+  if (rm) { S.drafts.splice(+rm.getAttribute('data-rm'), 1); refresh(); return; }
+  if (e.target.closest('[data-clr]')) { S.drafts = []; refresh(); return; }
+  if (e.target.closest('[data-post]')) postDialog();
+});
+
+/* ---- ship button & legend ---- */
+function renderShipBtn() {
+  var b = $('#shipBtn'), v = S.vessel;
+  b.innerHTML = ICON.ship.replace('<svg', '<svg width="15" height="15"') + (v ? (v.phase === 'berthed' ? esc(v.name) + ' alongside' : v.phase === 'arriving' ? 'Vessel arriving…' : 'Vessel departing…') : 'Announce vessel');
+}
+$('#shipBtn').addEventListener('click', function () { if (!S.vessel) arrivalDialog(); else select('VESSEL'); });
+$('#legend').innerHTML = Object.keys(PRODUCTS).map(function (k) { return '<span><i style="background:' + PRODUCTS[k].color + '"></i>' + PRODUCTS[k].name + '</span>'; }).join('') + '<span><i class="mt"></i>Maintenance</span><span><i style="border:2px dashed var(--amber);width:12px;height:12px;border-radius:50%"></i>Planned level</span>';
+
+/* ============================== tables ============================== */
+var stF = 'all';
+function renderStock() {
+  var q = ($('#stSearch').value || '').toLowerCase();
+  var rows = Object.keys(S.units).map(function (k) { return S.units[k]; }).filter(function (u) {
+    if (stF !== 'all' && u.kind !== stF) return false;
+    if (!q) return true;
+    return (u.id + ' ' + u.area + ' ' + (u.product ? PRODUCTS[u.product].name : 'empty') + ' ' + u.lot).toLowerCase().indexOf(q) >= 0;
+  });
+  $('#stTbl').innerHTML = '<thead><tr><th>Location</th><th>Area</th><th>Product</th><th>Lot</th><th class="r">Stock</th><th class="r">Capacity</th><th>Fill</th><th>Status</th></tr></thead><tbody>' + rows.map(function (u) {
+    var pr = u.product ? PRODUCTS[u.product] : null, p = pct(u.t, u.cap);
+    return '<tr data-go="' + u.id + '"><td><b>' + u.id + '</b></td><td>' + u.area + '</td><td>' + (pr ? '<span class="pc"><i style="background:' + pr.color + '"></i>' + pr.name + '</span>' : '<span style="color:var(--dim)">—</span>') + '</td><td>' + (u.lot || '—') + '</td><td class="r num">' + fmt(u.t) + ' t</td><td class="r num">' + fmt(u.cap) + ' t</td><td><div class="fillc"><div class="b"><i style="width:' + p + '%;background:' + (pr ? pr.color : '#3b4b5a') + '"></i></div><span class="num">' + p + '%</span></div></td><td>' + (u.status === 'maint' ? '<span class="tag mt">Maintenance</span>' : planned(u.id) ? '<span class="tag" style="color:var(--amber)">Planned</span>' : '<span class="tag ok">In service</span>') + '</td></tr>';
+  }).join('') + '</tbody>';
+}
+$('#stFilter').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; stF = b.getAttribute('data-f'); $$('#stFilter button').forEach(function (x) { x.classList.toggle('on', x === b); }); renderStock(); });
+$('#stSearch').addEventListener('input', renderStock);
+$('#stTbl').addEventListener('click', function (e) { var r = e.target.closest('[data-go]'); if (r) { showView('twin'); select(r.getAttribute('data-go')); } });
+function renderLedger() {
+  $('#lgTbl').innerHTML = '<thead><tr><th>Note</th><th>Time</th><th>Type</th><th>From</th><th>To</th><th>Product</th><th class="r">Tonnes</th><th>Posted by</th></tr></thead><tbody>' + S.ledger.slice().reverse().map(function (e, i) {
+    var pr = PRODUCTS[e.product];
+    return '<tr data-note="' + (S.ledger.length - 1 - i) + '"><td><b>' + e.no + '</b></td><td class="num">' + hhmm(e.at) + '</td><td><span class="tag ty">' + e.type + '</span></td><td>' + esc(e.from) + '</td><td>' + esc(e.to) + '</td><td>' + (pr ? '<span class="pc"><i style="background:' + pr.color + '"></i>' + pr.name + '</span>' : '') + '</td><td class="r num">' + fmt(e.t) + '</td><td>' + esc(e.user) + '</td></tr>';
+  }).join('') + '</tbody>';
+}
+$('#lgTbl').addEventListener('click', function (e) { var r = e.target.closest('[data-note]'); if (r) noteDialog(S.ledger[+r.getAttribute('data-note')]); });
+$('#csvBtn').addEventListener('click', function () {
+  var rows = [['Note', 'Date', 'Time', 'Type', 'From', 'To', 'Product', 'Tonnes', 'Posted by']].concat(S.ledger.map(function (e) { return [e.no, e.at.toISOString().slice(0, 10), hhmm(e.at), e.type, e.from, e.to, PRODUCTS[e.product] ? PRODUCTS[e.product].name : '', Math.round(e.t), e.user]; }));
+  var csv = rows.map(function (r) { return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
+  var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'movements-demo.csv'; document.body.appendChild(a); a.click(); a.remove();
+});
+
+/* ============================== views ============================== */
+function showView(v) {
+  $$('.nav[data-view]').forEach(function (b) { b.classList.toggle('is-on', b.getAttribute('data-view') === v); });
+  $$('.view').forEach(function (s) { s.classList.toggle('is-on', s.getAttribute('data-v') === v); });
+  if (v === 'stock') renderStock();
+  if (v === 'ledger') renderLedger();
+}
+$$('.nav[data-view]').forEach(function (b) { b.addEventListener('click', function () { showView(b.getAttribute('data-view')); }); });
+function refresh() {
+  renderMap(); renderKpis(); renderTray(); renderSide(); renderShipBtn(); renderOnline();
+  if ($('.v-stock').classList.contains('is-on')) renderStock();
+  if ($('.v-ledger').classList.contains('is-on')) renderLedger();
+}
+
+/* ============================== selection & zoom ============================== */
+var vbAnim = 0;
+function tweenVB(to, dur) {
+  var from = Object.assign({}, VB), t0 = performance.now(), my = ++vbAnim; dur = dur || 700;
+  (function st(now) {
+    if (my !== vbAnim) return;
+    var k = Math.min(1, (now - t0) / dur), e = ease(k);
+    setVB({ x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, w: from.w + (to.w - from.w) * e, h: from.h + (to.h - from.h) * e });
+    if (k < 1) requestAnimationFrame(st);
+  })(t0);
+}
+function focusOn(id) {
+  var el = id === 'VESSEL' ? L.ship : (SCENE === 'hall' ? $('#Ghall') : $('#Gterrain')).querySelector('[data-unit="' + id + '"]');
+  if (!el) return;
+  var bb = el.getBBox(), ox = 0, oy = 0;
+  if (L.ship.contains(el)) { ox = SHIP.ox; oy = SHIP.oy; }
+  var cx = bb.x + bb.width / 2 + ox, cy = bb.y + bb.height / 2 + oy;
+  var w = Math.max(bb.width * 2.6, bb.height * 2.6 * vb0().w / vb0().h, vb0().w * .55), h = w * vb0().h / vb0().w;
+  w = Math.min(w, vb0().w); h = Math.min(h, vb0().h);
+  tweenVB({ x: cx - w / 2, y: cy - h / 2, w: w, h: h });
+}
+function select(id, noZoom) {
+  var sn = id && id !== 'VESSEL' ? node(id) : null;
+  if (sceneBusy) { sceneBusy.then(function () { select(id, noZoom); }); return; }
+  if ((sn && !inScene(sn)) || (id === 'VESSEL' && SCENE === 'hall')) { (inHallScene(sn) ? enterHall() : leaveHall()).then(function () { select(id, noZoom); }); return; }
+  S.sel = id;
+  if (S.pick && id !== S.pick) cancelPick();
+  renderLabels(); renderHL(); renderSide();
+  if (id && !noZoom) focusOn(id); else if (!id && !noZoom) tweenVB(vb0());
+}
+function zoomBy(f, cx, cy) {
+  if (cx == null) { cx = VB.x + VB.w / 2; cy = VB.y + VB.h / 2; }
+  var w = Math.max(260, Math.min(vb0().w * 1.15, VB.w * f)), h = w * VB.h / VB.w;
+  var k = w / VB.w;
+  setVB({ x: cx - (cx - VB.x) * k, y: cy - (cy - VB.y) * k, w: w, h: h });
+}
+$$('.zoom button').forEach(function (b) { b.addEventListener('click', function () { var z = b.getAttribute('data-z'); vbAnim++; if (z === 'in') zoomBy(.75); else if (z === 'out') zoomBy(1.33); else { select(null); } }); });
+
+/* ---- pick mode (click-to-target) ---- */
+function startPick(id, toVessel) {
+  if (!canSource(id)) { toast(node(id).label + ' has nothing to move', 'bad'); return; }
+  S.pick = id; HL.targets = targetsFor(id, toVessel);
+  var h = $('#hint'); h.hidden = false; h.innerHTML = (toVessel ? 'Now click a hold of ' + esc(S.vessel.name) : 'Now click the destination for ' + id) + ' <button data-x>Cancel</button>';
+  if (toVessel) tweenVB(vb0());
+  renderHL();
+}
+function cancelPick() { S.pick = null; HL.targets = null; $('#hint').hidden = true; renderHL(); }
+$('#hint').addEventListener('click', function (e) { if (e.target.closest('[data-x]')) cancelPick(); });
+function targetsFor(from, onlyHolds) {
+  var t = {};
+  allNodes().concat([GATE, DOOR]).forEach(function (n) {
+    if (n.id === from) return;
+    if (onlyHolds && n.kind !== 'hold') return;
+    t[n.id] = check(from, n.id).err ? 'bad' : 'ok';
+  });
+  Object.keys(t).forEach(function (k) { if (t[k] === 'bad' && !onlyHolds) delete t[k]; });
+  if (!onlyHolds && SCENE === 'terrain' && bunkerIds().some(function (k) { return t[k] === 'ok'; })) t.HALL = 'ok';
+  return t;
+}
+
+/* ============================== map pointer interaction ============================== */
+var stage = $('#stage'), tip = $('#tip'), drag = null;
+function unitAt(e) { var el = document.elementFromPoint(e.clientX, e.clientY); el = el && el.closest ? el.closest('[data-unit]') : null; return el ? el.getAttribute('data-unit') : null; }
+function svgPt(e) { var p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }
+function curve(a, b) { var mx = (a[0] + b[0]) / 2, my = Math.min(a[1], b[1]) - 60 - Math.abs(a[0] - b[0]) * .18; return 'M' + f1(a[0]) + ',' + f1(a[1]) + 'Q' + f1(mx) + ',' + f1(my) + ' ' + f1(b[0]) + ',' + f1(b[1]); }
+svg.addEventListener('pointerdown', function (e) {
+  if (e.button !== 0) return;
+  var id = unitAt(e);
+  drag = { id: id, x: e.clientX, y: e.clientY, vb: Object.assign({}, VB), moved: false, mode: null, pid: e.pointerId };
+  try { svg.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ }
+  hideTip();
+});
+svg.addEventListener('pointermove', function (e) {
+  if (!drag) { hover(e); return; }
+  var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.moved && Math.hypot(dx, dy) > 7) {
+    drag.moved = true;
+    if (drag.id && drag.id !== 'VESSEL' && drag.id !== 'HALL' && canSource(drag.id)) { drag.mode = 'move'; HL.targets = targetsFor(drag.id); svg.classList.add('dragging'); renderHL(); }
+    else { drag.mode = 'pan'; vbAnim++; svg.classList.add('panning'); }
+  }
+  if (!drag.moved) return;
+  if (drag.mode === 'pan') {
+    var r = svg.getBoundingClientRect(), k = Math.max(drag.vb.w / r.width, drag.vb.h / r.height);
+    setVB({ x: drag.vb.x - dx * k, y: drag.vb.y - dy * k, w: drag.vb.w, h: drag.vb.h });
+  } else {
+    var a = anchor(drag.id), p = svgPt(e), t = unitAt(e);
+    var ok = t && t !== drag.id && HL.targets && HL.targets[t] === 'ok';
+    var bad = t && t !== drag.id && !ok;
+    var col = ok ? '#3ccf91' : bad ? '#f2545b' : '#f5a524';
+    L.fx.innerHTML = '<path class="drag-line" d="' + curve(a, [p.x, p.y]) + '" stroke="' + col + '"/><circle cx="' + f1(p.x) + '" cy="' + f1(p.y) + '" r="7" fill="' + col + '" opacity=".85"/>';
+    var tg = Object.assign({}, HL.targets); if (bad) tg[t] = 'bad'; HL._t = tg;
+    var s = ''; s += footprint(drag.id, 'src'); Object.keys(tg).forEach(function (k) { if (tg[k] === 'ok' || k === t) s += footprint(k, tg[k]); });
+    L.hl.innerHTML = s;
+    if (t === 'HALL') { bad = false; ok = HL.targets && HL.targets.HALL === 'ok'; }
+    if (bad) showTip(e, '<span style="color:var(--bad)">' + esc(check(drag.id, t).err || '') + '</span>'); else if (ok) showTip(e, t === 'HALL' ? 'Release to choose a bunker inside the hall' : 'Release to plan <b>' + drag.id + ' → ' + (node(t).kind === 'hold' ? node(t).label : node(t).label) + '</b>'); else hideTip();
+  }
+});
+function endDrag(e, cancel) {
+  if (!drag) return;
+  var d = drag; drag = null;
+  svg.classList.remove('dragging', 'panning');
+  try { svg.releasePointerCapture(d.pid); } catch (x) { /* ignore */ }
+  L.fx.innerHTML = ''; HL._t = null; hideTip();
+  if (cancel) { HL.targets = S.pick ? HL.targets : null; renderHL(); return; }
+  if (!d.moved) {
+    var id = d.id;
+    if (id === 'HALL') { enterHall(); return; }
+    if (S.pick) {
+      if (id && id !== S.pick && id !== 'VESSEL') { var from = S.pick; cancelPick(); openTransfer(from, id); }
+      else if (!id) cancelPick();
+      return;
+    }
+    if (id) select(id); else if (S.sel) select(null);
+    return;
+  }
+  if (d.mode === 'move') {
+    HL.targets = null; renderHL();
+    var t = unitAt(e);
+    if (!t || t === d.id) return;
+    if (t === 'VESSEL') { toast('Drop on one of the holds', 'warn'); return; }
+    if (t === 'HALL') { startPick(d.id); $('#hint').innerHTML = 'Now click a bunker for ' + d.id + ' <button data-x>Cancel</button>'; enterHall(); return; }
+    var c = check(d.id, t);
+    if (c.err) { toast(c.err, 'bad'); return; }
+    openTransfer(d.id, t);
+  }
+}
+svg.addEventListener('pointerup', function (e) { endDrag(e); });
+svg.addEventListener('pointercancel', function (e) { endDrag(e, true); });
+svg.addEventListener('pointerleave', function () { if (!drag) { HL.hover = null; renderHL(); hideTip(); } });
+svg.addEventListener('wheel', function (e) { e.preventDefault(); vbAnim++; var p = svgPt(e); zoomBy(e.deltaY > 0 ? 1.12 : .89, p.x, p.y); }, { passive: false });
+function hover(e) {
+  var id = unitAt(e);
+  if (id !== HL.hover) { HL.hover = id; renderHL(); }
+  if (!id) { hideTip(); return; }
+  if (id === 'VESSEL') { showTip(e, '<b>' + esc(S.vessel.name) + '</b><div class="m">Click for holds and status</div>'); return; }
+  if (id === 'GATE') { showTip(e, '<b>Truck gate</b><div class="m">Drag onto storage for a truck receipt</div>'); return; }
+  if (id === 'DOOR') { showTip(e, '<b>Intake door</b><div class="m">Drag onto a bunker for a truck receipt</div>'); return; }
+  if (id === 'HALL') { var hs = hallStats(); showTip(e, '<b>Incoming hall</b><div class="m">' + hs.n + ' bunkers · ' + hs.used + ' in use</div><div class="bar"><i style="width:' + pct(hs.t, hs.c) + '%;background:var(--accent)"></i></div><span class="num">' + fmt(hs.t) + ' / ' + fmt(hs.c) + ' t</span><div style="color:var(--accent);margin-top:4px">Click the roof to go inside</div>'); return; }
+  var n = node(id); if (!n) return;
+  var pm = proj()[id], pr = n.product ? PRODUCTS[n.product] : null, p = pct(n.t, n.cap);
+  showTip(e, '<b>' + (n.kind === 'hold' ? n.label + ' · ' + esc(S.vessel.name) : n.area + ' · ' + n.id) + '</b><div class="m">' + (pr ? pr.name : 'Empty') + (n.status === 'maint' ? ' · <span style="color:var(--amber)">maintenance</span>' : '') + '</div>' +
+    '<div class="bar"><i style="width:' + p + '%;background:' + (pr ? pr.color : '#3b4b5a') + '"></i></div><span class="num">' + fmt(n.t) + ' / ' + fmt(n.cap) + ' t · ' + p + '%</span>' +
+    (planned(id) && pm ? '<div style="color:var(--amber);margin-top:3px">Planned: ' + fmt(pm.t) + ' t</div>' : ''));
+}
+function showTip(e, html) {
+  var r = stage.getBoundingClientRect(); tip.innerHTML = html; tip.classList.add('on');
+  var x = e.clientX - r.left + 16, y = e.clientY - r.top + 16;
+  if (x + tip.offsetWidth > r.width - 8) x = e.clientX - r.left - tip.offsetWidth - 14;
+  if (y + tip.offsetHeight > r.height - 8) y = e.clientY - r.top - tip.offsetHeight - 14;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+}
+function hideTip() { tip.classList.remove('on'); }
+
+/* ============================== dialogs ============================== */
+var modal = $('#modal'), mbox = $('#mbox'), modalLock = false;
+function openModal(html, cls) { mbox.className = 'mbox ' + (cls || ''); mbox.innerHTML = html; modal.hidden = false; return mbox; }
+function closeModal() { modal.hidden = true; mbox.innerHTML = ''; }
+modal.addEventListener('mousedown', function (e) { if (e.target === modal && !modalLock) closeModal(); });
+mbox.addEventListener('click', function (e) { if (e.target.closest('[data-close]')) closeModal(); });
+function locCard(n, before, after, col) {
+  var cap = n.kind === 'gate' ? 0 : n.cap;
+  if (n.kind === 'gate') return '<div class="loc"><div class="n">Truck gate</div><div class="a">Landside · weighbridge</div><div class="bb"></div><div class="v"><span>Trucks</span><b data-ga>—</b></div></div>';
+  return '<div class="loc"><div class="n">' + (n.kind === 'hold' ? n.label + ' · ' + esc(S.vessel.name) : n.id) + '</div><div class="a">' + n.area + '</div>' +
+    '<div class="bb"><i class="after" data-after style="width:' + pct(Math.max(before, after), cap) + '%;background:' + col + '"></i><i data-before style="width:' + pct(Math.min(before, after), cap) + '%;background:' + col + '"></i></div>' +
+    '<div class="v"><span class="num">' + fmt(before) + ' t</span><b class="num" data-av>→ ' + fmt(after) + ' t</b></div></div>';
+}
+function openTransfer(f, t, preset) {
+  var c = check(f, t);
+  if (c.err) { toast(c.err, 'bad'); return; }
+  var A = node(f), B = node(t), m = proj(), a = m[f] || { t: 0 }, b = m[t] || { t: 0 };
+  var max = c.max, ty = mtype(f, t);
+  var prod = c.product || (b.product) || null;
+  var needP = !prod;
+  var amt = preset || Math.max(1, Math.min(max, f === 'GATE' || t === 'GATE' ? 120 : Math.round(max / 2 / 10) * 10 || max));
+  var col = function () { return prod ? PRODUCTS[prod].color : '#7d8fa1'; };
+  openModal('<div class="mh"><div><div class="eyebrow">' + ty + '</div><h3>Plan a movement</h3><p>The stock changes only after you post. Rules are checked as you go.</p></div><button class="x" data-close aria-label="Close">&times;</button></div>' +
+    '<div class="mb"><div class="ft2"><div data-la></div><div class="arr">&rarr;</div><div data-lb></div></div>' +
+    (needP ? '<label class="fld">Product<select data-p>' + Object.keys(PRODUCTS).map(function (k) { return '<option value="' + k + '">' + PRODUCTS[k].name + '</option>'; }).join('') + '</select></label>' : '<div class="fld">Product<span class="pc" style="color:var(--text)"><i style="background:' + col() + '"></i>' + PRODUCTS[prod].name + (A.lot ? ' · ' + A.lot : '') + '</span></div>') +
+    '<div class="fld" style="margin-bottom:0">Quantity (max ' + fmt(max) + ' t)<div class="amt"><input type="range" min="1" max="' + max + '" step="1" value="' + amt + '" data-r><span class="in"><input type="number" min="1" max="' + max + '" value="' + amt + '" data-n><span style="color:var(--muted)">t</span></span></div>' +
+    '<div class="quick"><button data-q=".25">25%</button><button data-q=".5">50%</button><button data-q="1">Max</button></div></div><div class="err" data-err></div></div>' +
+    '<div class="mf"><span class="grow">' + (f === 'GATE' ? 'Weighbridge tickets are linked when the trucks arrive.' : '') + '</span><button class="btn" data-close>Cancel</button><button class="btn pri" data-ok>Add to planned movements</button></div>');
+  var r = mbox.querySelector('[data-r]'), n = mbox.querySelector('[data-n]'), sel = mbox.querySelector('[data-p]');
+  if (sel) { prod = sel.value; sel.addEventListener('change', function () { prod = sel.value; draw(); }); }
+  function draw() {
+    var v = Math.max(0, Math.min(max, Math.round(+n.value || 0)));
+    mbox.querySelector('[data-la]').innerHTML = locCard(A, a.t, a.t - v, col());
+    mbox.querySelector('[data-lb]').innerHTML = locCard(B, b.t, b.t + v, col());
+    var ga = mbox.querySelector('[data-ga]'); if (ga) ga.textContent = '≈ ' + Math.max(1, Math.ceil(v / 30)) + ' × 30 t';
+    mbox.querySelector('[data-err]').textContent = v < 1 ? 'Enter a quantity' : '';
+  }
+  r.addEventListener('input', function () { n.value = r.value; draw(); });
+  n.addEventListener('input', function () { r.value = n.value; draw(); });
+  $$('[data-q]', mbox).forEach(function (q) { q.addEventListener('click', function () { n.value = r.value = Math.max(1, Math.floor(max * +q.getAttribute('data-q'))); draw(); }); });
+  mbox.querySelector('[data-ok]').addEventListener('click', function () {
+    var v = Math.round(+n.value || 0);
+    if (v < 1 || v > max) { mbox.querySelector('[data-err]').textContent = 'Enter a quantity between 1 and ' + fmt(max) + ' t'; return; }
+    addDraft(f, t, v, prod); closeModal();
+  });
+  draw(); setTimeout(function () { n.focus(); n.select(); }, 60);
+}
+function addDraft(f, t, v, prod) {
+  S.drafts.push({ from: f, to: t, t: v, product: prod });
+  refresh();
+  toast('Planned: ' + mtype(f, t).toLowerCase() + ' · ' + fmt(v) + ' t ' + lbl(f).split(' · ')[0] + ' → ' + lbl(t).split(' · ')[0]);
+}
+function postDialog() {
+  if (!S.drafts.length || S.posting) return;
+  var tot = S.drafts.reduce(function (a, d) { return a + d.t; }, 0);
+  openModal('<div class="mh"><div><div class="eyebrow">Post movements</div><h3>' + S.drafts.length + ' movement' + (S.drafts.length > 1 ? 's' : '') + ' · ' + fmt(tot) + ' t</h3><p>Posting updates the stock for everyone and creates a note per movement.</p></div><button class="x" data-close>&times;</button></div>' +
+    '<div class="mb"><table class="sumt"><tr><th>Type</th><th>From</th><th>To</th><th>Product</th><th class="r">Tonnes</th></tr>' + S.drafts.map(function (d) { return '<tr><td>' + mtype(d.from, d.to) + '</td><td>' + esc(lbl(d.from)) + '</td><td>' + esc(lbl(d.to)) + '</td><td>' + (PRODUCTS[d.product] ? PRODUCTS[d.product].name : '') + '</td><td class="r num">' + fmt(d.t) + '</td></tr>'; }).join('') + '</table>' +
+    '<label class="chk"><input type="checkbox" data-c> I have checked the quantities and locations</label></div>' +
+    '<div class="mf"><button class="btn" data-close>Back</button><button class="btn pri" data-go disabled>Post now</button></div>');
+  var c = mbox.querySelector('[data-c]'), g = mbox.querySelector('[data-go]');
+  c.addEventListener('change', function () { g.disabled = !c.checked; });
+  g.addEventListener('click', function () { closeModal(); postAll(); });
+}
+function postAll(fast) {
+  if (S.posting || !S.drafts.length) return Promise.resolve([]);
+  S.posting = true; renderTray();
+  var list = S.drafts.slice(), notes = [], dur = list.length > 3 || fast ? 1050 : 1400;
+  return list.reduce(function (p, d) {
+    return p.then(function () {
+      var hasHold = /^V\d/.test(d.from) || /^V\d/.test(d.to);
+      if (hasHold) crane.busy++;
+      return flow(d.from, d.to, PRODUCTS[d.product] ? PRODUCTS[d.product].color : '#ccc', dur).then(function () {
+        if (hasHold) crane.busy--;
+        var i = S.drafts.indexOf(d); if (i >= 0) S.drafts.splice(i, 1);
+        notes.push(commit(d));
+        refresh();
+      });
+    });
+  }, Promise.resolve()).then(function () {
+    S.posting = false; refresh();
+    toast('Posted ' + notes.length + ' movement' + (notes.length > 1 ? 's' : '') + ' · notes ' + notes[0].no + (notes.length > 1 ? ' – ' + notes[notes.length - 1].no.slice(-4) : ''), 'ok', 'View note', function () { noteDialog(notes[0]); });
+    return notes;
+  });
+}
+function noteDialog(e) {
+  var pr = PRODUCTS[e.product];
+  openModal('<div class="mh"><div><div class="eyebrow">Movement note</div><h3>' + e.no + '</h3><p>Generated automatically when the movement was posted.</p></div><button class="x" data-close>&times;</button></div>' +
+    '<div class="mb"><div class="paper"><div class="hd"><div class="lg">' + esc(CFG.terminal) + '<small>' + esc(CFG.product) + '</small></div><h2>' + e.type + '<small>' + e.no + '</small></h2></div>' +
+    '<table><tr><td>Date &amp; time</td><td>' + e.at.toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' }) + ' · ' + hhmm(e.at) + '</td></tr><tr><td>From</td><td>' + esc(e.from) + '</td></tr><tr><td>To</td><td>' + esc(e.to) + '</td></tr><tr><td>Product</td><td>' + (pr ? pr.name : '') + '</td></tr><tr><td>Lot</td><td>' + (e.lot || '—') + '</td></tr><tr><td>Quantity</td><td><b>' + fmt(e.t) + ' t</b></td></tr><tr><td>Posted by</td><td>' + esc(e.user) + '</td></tr></table>' +
+    '<div class="sig"><div>Terminal operator</div><div>Surveyor / receiver</div></div><div class="demo">Demo document · fictional terminal and data</div></div></div>' +
+    '<div class="mf"><button class="btn" data-close>Close</button><button class="btn pri" data-print>Print / save as PDF</button></div>', 'wide');
+  mbox.querySelector('[data-print]').addEventListener('click', function () { window.print(); });
+}
+
+/* ---- vessel dialogs & animation ---- */
+function arrivalDialog() {
+  if (S.vessel) return;
+  var nm = VESSELS[Math.floor(Math.random() * VESSELS.length)];
+  openModal('<div class="mh"><div><div class="eyebrow">Quay planning · Berth 1</div><h3>Announce a vessel</h3><p>The vessel sails in and moors along the quay.</p></div><button class="x" data-close>&times;</button></div>' +
+    '<div class="mb"><label class="fld">Vessel name<input data-nm value="' + nm + '"></label>' +
+    '<div class="fld">Operation</div><div class="radio2"><label><input type="radio" name="op" value="load" checked><b>Export · load</b><small>Arrives empty, load from storage</small></label><label><input type="radio" name="op" value="disc"><b>Import · discharge</b><small>Arrives loaded, discharge into storage</small></label></div></div>' +
+    '<div class="mf"><button class="btn" data-close>Cancel</button><button class="btn pri" data-go>Vessel arrives</button></div>');
+  mbox.querySelector('[data-go]').addEventListener('click', function () {
+    var n = (mbox.querySelector('[data-nm]').value || nm).trim(), op = mbox.querySelector('input[name=op]:checked').value;
+    closeModal(); arrive(n, op);
+  });
+}
+var shipAnim = null;
+function arrive(name, mode) {
+  if (S.vessel) return Promise.resolve();
+  var cargo = mode === 'disc' ? [['WHT', 5200], ['WHT', 4800], ['NPK', 3900], ['NPK', 4100], [null, 0]] : [[null, 0], [null, 0], [null, 0], [null, 0], [null, 0]];
+  S.vessel = { name: name, mode: mode, phase: 'arriving', since: null, holds: cargo.map(function (c, i) { return { id: 'V' + (i + 1), kind: 'hold', label: 'Hold ' + (i + 1), area: 'Vessel · ' + name, g: holdGeo(i), cap: 6000, product: c[0], t: c[1], lot: c[0] ? newLot() : '', q: c[0] ? QUAL[c[0]] : '', status: 'ok' }; }) };
+  logActivity(CFG.userName, 'announced ' + name + ' at Berth 1');
+  setShipDy(-280); refresh();
+  return animShip(-280, 0, 6500, function (k) { return 1 - Math.pow(1 - k, 3); }).then(function () {
+    S.vessel.phase = 'berthed'; S.vessel.since = new Date();
+    logActivity(CFG.userName, 'confirmed ' + name + ' alongside Berth 1');
+    toast(name + ' is alongside · ' + (mode === 'load' ? 'plan loading by dragging storage onto a hold' : 'drag a hold onto storage to discharge'), 'ok');
+    refresh();
+  });
+}
+function animShip(a, b, dur, fn) {
+  return new Promise(function (res) { shipAnim = { a: a, b: b, t0: performance.now(), dur: dur, fn: fn, res: res }; });
+}
+function departDialog() {
+  var v = S.vessel; if (!v || v.phase !== 'berthed') return;
+  if (S.drafts.some(function (d) { return /^V\d/.test(d.from) || /^V\d/.test(d.to); })) { toast('Post or remove the planned movements for the vessel first', 'bad'); return; }
+  var onb = v.holds.reduce(function (a, h) { return a + h.t; }, 0);
+  openModal('<div class="mh"><div><div class="eyebrow">Vessel departure</div><h3>' + esc(v.name) + ' leaves Berth 1</h3><p>' + fmt(onb) + ' t on board. The cargo leaves the terminal stock with the vessel.</p></div><button class="x" data-close>&times;</button></div>' +
+    '<div class="mf"><button class="btn" data-close>Cancel</button><button class="btn pri" data-go>Confirm departure</button></div>');
+  mbox.querySelector('[data-go]').addEventListener('click', function () { closeModal(); depart(); });
+}
+function depart() {
+  var v = S.vessel; if (!v || v.phase !== 'berthed') return Promise.resolve();
+  var onb = v.holds.reduce(function (a, h) { return a + h.t; }, 0);
+  v.phase = 'departing';
+  if (S.sel === 'VESSEL' || /^V\d/.test(S.sel || '')) S.sel = null;
+  refresh();
+  return animShip(0, 340, 6000, function (k) { return k * k * k; }).then(function () {
+    logActivity(CFG.userName, 'signed off the departure of ' + v.name + (onb ? ' · ' + fmt(onb) + ' t on board' : ''));
+    S.vessel = null; SHIP.ox = SHIP.oy = 0; L.ship.removeAttribute('transform');
+    toast(v.name + ' has left Berth 1');
+    refresh();
+  });
+}
+
+/* ---- flow animation ---- */
+function flow(f, t, color, dur) {
+  return new Promise(function (res) {
+    document.body.classList.add('flowing'); S.busy++;
+    [node(t), node(f)].forEach(function (n) { if (n && n.kind === 'bunker') { loader.tx = (n.g.x0 + n.g.x1) / 2; loader.wait = 4000; } });
+    var a = flowPt(f), b = flowPt(t), d = curve(a, b);
+    var g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.innerHTML = '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-opacity=".28" stroke-width="7" stroke-linecap="round"/><path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="1.6" stroke-dasharray="3 7" opacity=".9"/>' +
+      '<circle r="9" fill="' + color + '" opacity=".25" cx="' + f1(a[0]) + '" cy="' + f1(a[1]) + '"/><circle r="9" fill="' + color + '" opacity=".25" cx="' + f1(b[0]) + '" cy="' + f1(b[1]) + '"/>';
+    L.fx.appendChild(g);
+    var path = g.querySelector('path'), len = path.getTotalLength(), N = 16, dots = [];
+    for (var i = 0; i < N; i++) { var c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); c.setAttribute('r', 3.2); c.setAttribute('fill', shade(color, 1.25)); c.setAttribute('opacity', 0); g.appendChild(c); dots.push(c); }
+    var t0 = performance.now();
+    (function st(now) {
+      var k = (now - t0) / dur;
+      dots.forEach(function (c, i) {
+        var q = k * 1.55 - i * .035;
+        if (q < 0 || q > 1) { c.setAttribute('opacity', 0); return; }
+        var p = path.getPointAtLength(len * q); c.setAttribute('cx', f1(p.x)); c.setAttribute('cy', f1(p.y)); c.setAttribute('opacity', .95);
+      });
+      if (k < 1) requestAnimationFrame(st);
+      else { g.style.transition = 'opacity .35s'; g.style.opacity = 0; setTimeout(function () { g.remove(); }, 380); S.busy--; if (!S.busy) document.body.classList.remove('flowing'); res(); }
+    })(t0);
+  });
+}
+
+/* ============================== toasts ============================== */
+function toast(msg, kind, action, fn, who) {
+  var el = document.createElement('div');
+  el.className = 'toast' + (kind === 'bad' ? ' bad' : kind === 'warn' ? ' warn' : '');
+  el.innerHTML = (who ? '<span class="av" style="background:' + avColor(who) + '">' + initials(who) + '</span>' : '') + '<span>' + esc(msg) + '</span>' + (action ? ' <button class="btn sm" style="pointer-events:auto">' + esc(action) + '</button>' : '');
+  if (action) el.querySelector('button').addEventListener('click', function () { fn(); el.remove(); });
+  $('#toasts').appendChild(el);
+  setTimeout(function () { el.classList.add('out'); setTimeout(function () { el.remove(); }, 450); }, action ? 6500 : 4200);
+  while ($('#toasts').children.length > 4) $('#toasts').firstChild.remove();
+}
+
+/* ============================== colleagues online (simulated) ============================== */
+function renderOnline() {
+  var ppl = [{ name: CFG.userName, role: CFG.userRole, view: 'Digital twin', me: true }].concat(CFG.colleagues ? COLLEAGUES : []);
+  $('#onAvs').innerHTML = ppl.map(function (p) { return '<span class="av" style="background:' + (p.me ? 'linear-gradient(135deg,#2dd4bf,#1c7f9e)' : avColor(p.name)) + '">' + initials(p.name) + '</span>'; }).join('');
+  $('#onTxt').textContent = ppl.length + ' online';
+  $('#onPop').innerHTML = '<h4>Colleagues online</h4><div class="sub">Live · updated every 15 seconds</div><ul>' + ppl.map(function (p) {
+    return '<li><span class="av" style="background:' + (p.me ? 'linear-gradient(135deg,#2dd4bf,#1c7f9e)' : avColor(p.name)) + '">' + initials(p.name) + '</span><span><b>' + esc(p.name) + (p.me ? ' (you)' : '') + '</b><small>' + esc(p.role) + ' · ' + esc(p.view) + '</small></span><span class="st">active</span></li>';
+  }).join('') + '</ul><div class="rule">When a colleague posts movements, every other screen updates straight away. Posting always checks the latest stock first, so nobody books against an old position.</div>';
+}
+$('#online').addEventListener('click', function (e) { e.stopPropagation(); $('#onPop').hidden = !$('#onPop').hidden; });
+document.addEventListener('click', function (e) { if (!$('#onPop').hidden && !e.target.closest('.onw')) $('#onPop').hidden = true; });
+var nextSim = Date.now() + 40000;
+function simColleague() {
+  if (S.posting) return Promise.resolve();
+  var who = COLLEAGUES[Math.floor(Math.random() * COLLEAGUES.length)], m = proj();
+  var opts = ['Y1', 'Y2', 'A1', 'A4', 'A5', 'S08', 'S01', 'B01', 'B04', 'B06'].filter(function (id) { var u = S.units[id]; return u.status === 'ok' && u.product && m[id] && m[id].product === u.product && u.cap - m[id].t > 200; });
+  if (!opts.length) return Promise.resolve();
+  var id = opts[Math.floor(Math.random() * opts.length)], u = S.units[id], src = u.kind === 'bunker' ? 'DOOR' : 'GATE', amt = 26 * (2 + Math.floor(Math.random() * 5)) + Math.floor(Math.random() * 20);
+  return flow(src, id, PRODUCTS[u.product].color, 1400).then(function () {
+    var e = commit({ from: src, to: id, t: amt, product: u.product }, who.name);
+    toast(who.name + ' ' + describe(e), '', null, null, who.name);
+    refresh();
+  });
+}
+
+/* ============================== booth mode: guided tour ============================== */
+var TOUR = { on: false, cancel: false }, STOP = { stop: true }, lastInput = Date.now(), booth = !!CFG.boothMode;
+function tw(ms) { return new Promise(function (res, rej) { var end = performance.now() + ms; (function chk() { if (TOUR.cancel) return rej(STOP); if (performance.now() >= end) return res(); setTimeout(chk, 80); })(); }); }
+function guard(p) { return p.then(function (v) { if (TOUR.cancel) throw STOP; return v; }); }
+var STEPS = 9;
+function cap(i, title, sub) {
+  var c = $('#caption'); c.hidden = false; c.classList.remove('swap'); void c.offsetWidth; c.classList.add('swap');
+  c.innerHTML = '<div class="st">' + esc(CFG.product) + ' · ' + i + '/' + STEPS + '</div><h2>' + esc(title) + '</h2><p>' + esc(sub) + '</p><div class="dots">' + Array.apply(null, Array(STEPS)).map(function (_, k) { return '<i' + (k === i - 1 ? ' class="on"' : '') + '></i>'; }).join('') + '</div>';
+}
+function ghost(f, t, ok) {
+  return new Promise(function (res) {
+    var a = anchor(f), b = anchor(t), d = curve(a, b), t0 = performance.now(), dur = 1500, col = ok ? '#3ccf91' : '#f2545b';
+    L.fx.innerHTML = '<path class="drag-line" d="' + d + '" stroke="#f5a524" style="opacity:0"/><g class="ghost-hand"><circle r="13" fill="#fff" opacity=".18"/><circle r="6.5" fill="#fff" stroke="#0a1017" stroke-width="2"/></g>';
+    var path = L.fx.querySelector('path'), hand = L.fx.querySelector('.ghost-hand'), len = path.getTotalLength();
+    L.hl.innerHTML = footprint(f, 'src');
+    (function st(now) {
+      var k = Math.min(1, (now - t0) / dur), e = ease(k), p = path.getPointAtLength(len * e);
+      path.style.opacity = 1; path.setAttribute('stroke-dasharray', (len * e) + ' ' + len); path.style.animation = 'none';
+      hand.setAttribute('transform', 'translate(' + f1(p.x) + ',' + f1(p.y) + ')');
+      if (k < 1) { requestAnimationFrame(st); return; }
+      path.setAttribute('stroke', col);
+      L.hl.innerHTML = footprint(f, 'src') + footprint(t, ok ? 'ok' : 'bad');
+      setTimeout(function () { L.fx.innerHTML = ''; renderHL(); res(); }, 750);
+    })(t0);
+  });
+}
+function runTour() {
+  if (TOUR.on) return;
+  TOUR.on = true; TOUR.cancel = false; document.body.classList.add('touring');
+  closeModal(); $('#onPop').hidden = true; cancelPick();
+  snapScene(); freshState(); setShipDy(0); L.ship.removeAttribute('transform'); SHIP.ox = SHIP.oy = 0; shipAnim = null;
+  showView('twin'); S.sel = null; refresh(); setVB(Object.assign({}, vb0()));
+  var p = Promise.resolve()
+    .then(function () { cap(1, 'A live digital twin of your terminal', 'Silos, warehouse bays, open storage and the quay in one interactive view.'); tweenVB({ x: vb0().x + 120, y: vb0().y + 60, w: vb0().w * .82, h: vb0().h * .82 }, 4500); return tw(5200); })
+    .then(function () { cap(2, 'Every location, in real time', 'Product, lot, quality and fill level for every silo, bay and pile.'); select('S02'); return tw(3600); })
+    .then(function () { select('A4'); return tw(3300); })
+    .then(function () { select('Y1'); return tw(3000); })
+    .then(function () { select(null); cap(3, 'Plan movements with drag and drop', 'Planned movements show the projected stock before anything is booked.'); return tw(1200); })
+    .then(function () { return guard(ghost('S02', 'S04', true)); })
+    .then(function () { addDraft('S02', 'S04', 900, 'WHT'); return tw(1300); })
+    .then(function () { return guard(ghost('A1', 'A3', true)); })
+    .then(function () { addDraft('A1', 'A3', 1600, 'PEL'); return tw(2600); })
+    .then(function () { cap(4, 'Business rules built in', 'Mixing products, overfilling or using a blocked location is prevented.'); return tw(900); })
+    .then(function () { return guard(ghost('S05', 'S01', false)); })
+    .then(function () { toast(check('S05', 'S01').err, 'bad'); return tw(1800); })
+    .then(function () { return guard(ghost('A5', 'S07', false)); })
+    .then(function () { toast(check('A5', 'S07').err, 'bad'); return tw(2600); })
+    .then(function () { cap(5, 'Post: stock, notes and ledger update instantly', 'Every posted movement gets a note number and a full audit trail.'); return tw(1200); })
+    .then(function () { return guard(postAll(true)); })
+    .then(function () { return tw(2600); })
+    .then(function () { cap(6, 'Step inside any building', 'Tap the roof of the incoming hall to see every bunker inside.'); return tw(1800); })
+    .then(function () { return guard(enterHall()); })
+    .then(function () { return tw(1200); })
+    .then(function () { select('B04'); return tw(3000); })
+    .then(function () { select(null); return tw(1000); })
+    .then(function () { return guard(ghost('DOOR', 'B05', true)); })
+    .then(function () { addDraft('DOOR', 'B05', 420, 'SBM'); return tw(900); })
+    .then(function () { return guard(ghost('B01', 'B09', true)); })
+    .then(function () { addDraft('B01', 'B09', 650, 'WHT'); return tw(900); })
+    .then(function () { return guard(postAll(true)); })
+    .then(function () { return tw(1800); })
+    .then(function () { return guard(leaveHall()); })
+    .then(function () { cap(7, 'Vessel operations at the quay', 'Plan loading straight from storage into the holds.'); return guard(arrive('MV Northern Lark', 'load')); })
+    .then(function () { return tw(800); })
+    .then(function () { return guard(ghost('Y2', 'V2', true)); })
+    .then(function () { addDraft('Y2', 'V2', 4200, 'PEL'); return guard(ghost('A4', 'V4', true)); })
+    .then(function () { addDraft('A4', 'V4', 3100, 'NPK'); return tw(1000); })
+    .then(function () { return guard(postAll(true)); })
+    .then(function () { select('VESSEL'); return tw(3800); })
+    .then(function () { select(null); cap(8, 'Everyone works on the same stock', 'See who is online. Changes by colleagues appear on every screen straight away.'); $('#onPop').hidden = false; return tw(1500); })
+    .then(function () { return guard(simColleague()); })
+    .then(function () { return tw(3500); })
+    .then(function () { $('#onPop').hidden = true; cap(9, CFG.outro, CFG.outroSub || 'Touch the screen to explore the demo yourself.'); return guard(depart()); })
+    .then(function () { return tw(3500); });
+  p.catch(function (e) { if (e !== STOP && window.console) console.error(e); }).then(function () {
+    TOUR.on = false; $('#caption').hidden = true; document.body.classList.remove('touring');
+    if (TOUR.cancel) { L.fx.innerHTML = ''; HL.targets = null; renderHL(); }
+    lastInput = Date.now() - (TOUR.cancel ? 0 : CFG.idleSeconds * 1000 - 2500);
+  });
+}
+function userInput(e) {
+  if (!e.isTrusted) return;
+  lastInput = Date.now();
+  if (TOUR.on && !TOUR.cancel) { TOUR.cancel = true; $('#caption').hidden = true; document.body.classList.remove('touring'); $('#onPop').hidden = true; }
+}
+['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function (ev) { window.addEventListener(ev, userInput, true); });
+window.addEventListener('pointermove', function (e) { if (e.isTrusted && !TOUR.on) lastInput = Date.now(); }, true);
+function setBooth(on) {
+  booth = on; $('.nav[data-act=booth]').classList.toggle('is-live', on);
+  $('.nav[data-act=booth] .tipx').textContent = on ? 'Booth mode on · tour after ' + CFG.idleSeconds + ' s idle' : 'Booth mode off';
+}
+$$('.nav[data-act]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var a = b.getAttribute('data-act');
+    if (a === 'booth') {
+      if (booth) { setBooth(false); toast('Booth mode off · the guided tour no longer starts by itself'); }
+      else { setBooth(true); toast('Booth mode on · starting the guided tour', 'ok'); setTimeout(runTour, 900); }
+    } else if (a === 'full') {
+      if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+    } else if (a === 'reset') {
+      snapScene(); freshState(); shipAnim = null; SHIP.ox = SHIP.oy = 0; L.ship.removeAttribute('transform'); cancelPick(); closeModal(); select(null); refresh(); toast('Demo data reset');
+    }
+  });
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key !== 'Escape') return;
+  if (!modal.hidden) closeModal(); else if (S.pick) cancelPick(); else if (S.sel) select(null); else if (SCENE === 'hall') leaveHall();
+});
+
+/* ============================== main loop ============================== */
+var lastT = performance.now();
+function frame(now) {
+  var dt = Math.min(80, now - lastT); lastT = now;
+  drawTrucks(dt); drawCrane(now); drawLoader(dt);
+  if (shipAnim) {
+    var k = Math.min(1, (now - shipAnim.t0) / shipAnim.dur), dy = shipAnim.a + (shipAnim.b - shipAnim.a) * shipAnim.fn(k);
+    setShipDy(dy);
+    if (k >= 1) { var r = shipAnim.res; shipAnim = null; r(); }
+  } else if (S.vessel && S.vessel.phase === 'berthed') setShipDy(0, Math.sin(now / 1400) * .8);
+  requestAnimationFrame(frame);
+}
+function clock() {
+  var d = new Date();
+  $('#cDate').textContent = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  $('#cTime').textContent = hhmm(d);
+}
+setInterval(function () {
+  clock();
+  var idle = Date.now() - lastInput;
+  if (booth && !TOUR.on && modal.hidden && !drag && !S.posting && idle > CFG.idleSeconds * 1000) runTour();
+  if (CFG.colleagues && !TOUR.on && modal.hidden && !drag && !S.posting && !shipAnim && Date.now() > nextSim) { nextSim = Date.now() + 75000 + Math.random() * 45000; simColleague(); }
+}, 1000);
+
+/* ============================== boot ============================== */
+$('#bProd').textContent = CFG.product;
+$('#bTerm').textContent = CFG.terminal;
+$('#meName').textContent = CFG.userName; $('#meRole').textContent = CFG.userRole; $('#meAv').textContent = initials(CFG.userName);
+$('#mark').innerHTML = CFG.logoUrl ? '<img src="' + esc(CFG.logoUrl) + '" alt="">' : '<svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 2.5 21 7.5v9L12 21.5 3 16.5v-9z" stroke="#2dd4bf" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 12 21 7.5M12 12 3 7.5M12 12v9.5" stroke="#2dd4bf" stroke-width="1.8" stroke-linejoin="round" opacity=".55"/><circle cx="12" cy="12" r="2.2" fill="#2dd4bf"/></svg>';
+$$('[data-tg]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var k = b.getAttribute('data-tg'); VIEW[k] = !VIEW[k]; b.classList.toggle('on', VIEW[k]);
+    if (k === 'labels') stage.classList.toggle('nolabels', !VIEW.labels);
+    renderUnits();
+  });
+});
+setVB(vb0());
+freshState();
+renderStatic();
+renderHallStatic();
+setBooth(booth);
+clock();
+refresh();
+requestAnimationFrame(frame);
+window.PortalDemo = { state: function () { return S; }, enter: enterHall, leave: leaveHall, scene: function () { return SCENE; }, tour: runTour, reset: function () { freshState(); refresh(); }, check: check };
+})();
+</script>
+</body>
+</html>

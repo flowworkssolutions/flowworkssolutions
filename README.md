@@ -1,23 +1,12 @@
-# FlowWorks Solutions — website
+# FlowWorks website v3
 
-Two files, both in the repository root. No folders, no build step.
+Drop these files into the root of the GitHub Pages repo, next to the existing `trailer.html`:
 
-    index.html     the whole page (markup, CSS, scripts, logo — all inline)
-    trailer.html   the product trailer, loaded in an iframe by index.html
+- `index.html`: the new landing page (plain HTML/CSS/JS, no React or build step)
+- `terminal-demo.html`: the Terminal Insights demo
+  - `terminal-demo.html?mode=loop` plays the guided tour on repeat (used as the hero video)
+  - `terminal-demo.html` is the interactive version (opened from "Try the live demo")
+  - light theme is the default; add `theme=dark` (e.g. `?mode=loop&theme=dark`) for the original dark look
+- `assets/`: logo and founder photos (previously inlined as base64)
 
-Fonts and React load from public CDNs, so nothing else has to be uploaded.
-
-## Demo request form
-
-Requests are e-mailed through [FormSubmit](https://formsubmit.co) — no server, no API key.
-The mailbox sits in `index.html`, in the `DEMO_FORM` block:
-
-    const DEMO_FORM = { to: 'info@flowworkssolutions.com', ... };
-
-The first submission sends that mailbox a one-off activation link. Confirm it once;
-after that every request arrives as e-mail, with the visitor's address as reply-to.
-
-## Publishing
-
-GitHub Pages: Settings -> Pages -> Deploy from branch -> `main` / `/ (root)`.
-Any other host (Strato included): upload both files to the web root.
+`trailer.html` (container trailer) is not included. The page loads your existing one.
