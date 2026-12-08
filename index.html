@@ -1905,16 +1905,47 @@ body[data-hero="editorial"] .video-sleek__glow {
     }, { rootMargin: '300px 0px' }).observe(reel);
   }
 
+  /* ── trailer: always start at the beginning and keep looping ──
+     The trailer remembers its position in the browser's storage, so a second visit opened
+     on the last frame. We clear that storage before every start (this site stores nothing
+     else there), and restart it when it has finished. */
+  var TRAILER_SECONDS = 40, TRAILER_HOLD = 2;
+  function freshStart() {
+    try { localStorage.clear(); } catch (x) {}
+    try { sessionStorage.clear(); } catch (x) {}
+  }
+  function loopTrailer(f) {
+    freshStart();
+    f.src = FILES.trailer + (FILES.trailer.indexOf('?') < 0 ? '?' : '&') + 'start=' + Date.now();
+    f.addEventListener('load', function () {
+      // if the trailer is a real <video>, let it loop natively
+      try {
+        var vids = f.contentDocument ? f.contentDocument.querySelectorAll('video') : [];
+        Array.prototype.forEach.call(vids, function (v) { v.loop = true; v.currentTime = 0; var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); });
+        if (vids.length) f._native = true;
+      } catch (x) {}
+    });
+    clearTimeout(f._loop);
+    f._loop = setTimeout(function again() {
+      if (!f.isConnected) return;
+      if (f._native) return;
+      freshStart();
+      f.src = FILES.trailer + (FILES.trailer.indexOf('?') < 0 ? '?' : '&') + 'start=' + Date.now();
+      f._loop = setTimeout(again, (TRAILER_SECONDS + TRAILER_HOLD) * 1000);
+    }, (TRAILER_SECONDS + TRAILER_HOLD) * 1000);
+  }
+
   /* ── Channel 2: container trailer (existing trailer.html) ── */
   var conScreen = $('[data-screen="containers"]'), poster = $('#trailerPoster'), trailerFrame = null;
   function playTrailer() {
     if (trailerFrame) return;
     trailerFrame = document.createElement('iframe');
-    trailerFrame.src = FILES.trailer; trailerFrame.title = 'FlowWorks container platform trailer'; trailerFrame.allow = 'autoplay; fullscreen';
+    trailerFrame.title = 'FlowWorks container platform trailer'; trailerFrame.allow = 'autoplay; fullscreen';
+    loopTrailer(trailerFrame);
     trailerFrame.className = 'trailer-scaled';
     conScreen.appendChild(trailerFrame); poster.style.display = 'none'; fitTrailers();
   }
-  function stopTrailer() { if (trailerFrame) { trailerFrame.remove(); trailerFrame = null; poster.style.display = ''; } }
+  function stopTrailer() { if (trailerFrame) { clearTimeout(trailerFrame._loop); trailerFrame.remove(); trailerFrame = null; poster.style.display = ''; } }
   function fitTrailers() {
     $$('.trailer-scaled').forEach(function (f) { var box = f.parentNode; f.style.transform = 'scale(' + (box.clientWidth / 1280) + ')'; });
   }
@@ -1924,7 +1955,8 @@ body[data-hero="editorial"] .video-sleek__glow {
   function openCine() {
     stopTrailer();
     var f = document.createElement('iframe');
-    f.src = FILES.trailer; f.title = 'FlowWorks container platform trailer'; f.allow = 'autoplay; fullscreen';
+    f.title = 'FlowWorks container platform trailer'; f.allow = 'autoplay; fullscreen';
+    loopTrailer(f);
     f.className = 'trailer-scaled';
     cineStage.innerHTML = ''; cineStage.appendChild(f);
     cine.hidden = false; document.body.style.overflow = 'hidden'; fitTrailers();
@@ -1933,7 +1965,7 @@ body[data-hero="editorial"] .video-sleek__glow {
   }
   function closeCine() {
     if (cine.hidden) return;
-    cine.hidden = true; cineStage.innerHTML = ''; document.body.style.overflow = '';
+    cine.hidden = true; $$('iframe', cineStage).forEach(function (f) { clearTimeout(f._loop); }); cineStage.innerHTML = ''; document.body.style.overflow = '';
     try { if (document.fullscreenElement) document.exitFullscreen(); else if (document.webkitFullscreenElement) document.webkitExitFullscreen(); } catch (x) {}
     try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (x) {}
   }
@@ -1948,7 +1980,7 @@ body[data-hero="editorial"] .video-sleek__glow {
   var channel = 'terminal';
   var CAPS = {
     terminal: { cap: '<b>Terminal Insights</b> · the guided tour plays on repeat. Fictional demo terminal and data.', link: 'Explore it yourself ↗', lab: true },
-    containers: { cap: '<b>Container platform</b> · tracking, AI documents, CO₂ and BI in one portal.', link: 'Watch full screen ⤢', lab: false }
+    containers: { cap: '<b>Container platform</b> · tracking, AI documents, CO₂ and BI in one portal. Plays on repeat.', link: 'Watch full screen ⤢', lab: false }
   };
   function setChannel(ch, autoplay) {
     channel = ch;
