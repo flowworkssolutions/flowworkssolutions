@@ -1930,8 +1930,42 @@ body[data-hero="editorial"] .video-sleek__glow {
 
   mountTv();
 
-  /* ── demo request form (Web3Forms) ── */
+  /* ── demo request form ──
+     1) Web3Forms (access key below) sends the mail to the mailbox linked to that key.
+     2) If that fails for any reason, the request goes via FormSubmit to DEMO_FORM.to.
+        FormSubmit's very first message is an activation e-mail to that mailbox: click
+        "Activate" once, after that every request arrives as a normal e-mail. */
   var form = $('#demoForm'), btn = $('#demoSubmit'), ok = $('#formOk'), err = $('#formErr');
+
+  function viaWeb3Forms(d) {
+    return fetch('https://api.web3forms.com/submit', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        access_key: DEMO_FORM.web3formsKey, subject: DEMO_FORM.subject + ' · ' + d.interest, from_name: 'FlowWorks website',
+        replyto: d.email, name: d.name, company: d.company, email: d.email, interest: d.interest, message: d.message
+      })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok || String(j.success) !== 'true') throw new Error(j.message || 'HTTP ' + r.status);
+      });
+    });
+  }
+  function viaFormSubmit(d) {
+    // a plain form POST into a hidden iframe: what FormSubmit expects, and the visitor stays on the page
+    return new Promise(function (resolve) {
+      var name = 'fs-' + Date.now(), frame = document.createElement('iframe'), f = document.createElement('form');
+      frame.name = name; frame.style.display = 'none'; document.body.appendChild(frame);
+      f.action = 'https://formsubmit.co/' + DEMO_FORM.to; f.method = 'POST'; f.target = name; f.style.display = 'none';
+      var fields = { _subject: DEMO_FORM.subject + ' · ' + d.interest, _template: 'table', _captcha: 'false', _replyto: d.email,
+        Name: d.name, Company: d.company, email: d.email, 'Interested in': d.interest, Message: d.message };
+      Object.keys(fields).forEach(function (k) { var i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = fields[k] == null ? '' : String(fields[k]); f.appendChild(i); });
+      document.body.appendChild(f);
+      var done = false, fin = function () { if (done) return; done = true; setTimeout(function () { f.remove(); frame.remove(); }, 0); resolve(); };
+      frame.addEventListener('load', fin, { once: true });
+      f.submit(); setTimeout(fin, 6000);
+    });
+  }
+
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     if (!form.reportValidity()) return;
@@ -1939,10 +1973,8 @@ body[data-hero="editorial"] .video-sleek__glow {
     if (d.botcheck) return;
     ok.hidden = err.hidden = true;
     btn.disabled = true; btn.style.opacity = .6; btn.firstChild.textContent = 'Sending…';
-    fetch('https://api.web3forms.com/submit', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ access_key: DEMO_FORM.web3formsKey, subject: DEMO_FORM.subject + ' · ' + d.interest, from_name: 'FlowWorks website', replyto: d.email, name: d.name, company: d.company, email: d.email, interest: d.interest, message: d.message })
-    }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || String(j.success) === 'false') throw new Error(j.message || 'HTTP ' + r.status); }); })
+    viaWeb3Forms(d)
+      .catch(function (x) { console.warn('Web3Forms failed, using FormSubmit:', x); return viaFormSubmit(d); })
       .then(function () { ok.hidden = false; form.reset(); })
       .catch(function (x) { console.error('Demo request failed:', x); err.hidden = false; })
       .then(function () { btn.disabled = false; btn.style.opacity = ''; btn.firstChild.textContent = 'Send request'; });
